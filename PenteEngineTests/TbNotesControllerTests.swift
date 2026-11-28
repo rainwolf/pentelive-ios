@@ -82,6 +82,23 @@ final class TbNotesControllerTests: XCTestCase {
         XCTAssertFalse(c.isVisible)
     }
 
+    func testResetHidesAndInvalidatesInFlight() {
+        let (c, log) = make()
+        c.load(gameID: "1", isPlayer: true)
+        c.reset()
+        log.fetches[0].done(.note(edit))
+        XCTAssertFalse(c.isVisible)
+    }
+
+    func testResetBlocksOpen() {
+        let (c, log) = makeVisible()
+        c.reset()
+        let before = log.fetches.count
+        c.open(from: UIViewController(), subscribersOnly: {})
+        XCTAssertEqual(log.fetches.count, before)
+        XCTAssertTrue(log.presented.isEmpty)
+    }
+
     func testOpenRoutes() {
         let cases: [(TbNote, TbNoteMode?)] = [(edit, .edit), (lapsed, .readOnly), (none, nil)]
         for (note, mode) in cases {

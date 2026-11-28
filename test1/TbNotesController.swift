@@ -28,6 +28,14 @@ import UIKit
     private var token = 0
     private var opening = false
 
+    /// Forgets the current game and invalidates in-flight replies.
+    @objc func reset() {
+        token += 1
+        gameID = nil
+        opening = false
+        isVisible = false
+    }
+
     @objc(loadWithGameID:isPlayer:)
     func load(gameID: String?, isPlayer: Bool) {
         token += 1

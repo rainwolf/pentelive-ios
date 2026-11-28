@@ -2373,6 +2373,10 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
     messageAuthorsHistory = [[NSMutableDictionary alloc] init];
     isLastMove = YES;
 
+    // The controller is reused across games: drop the previous game's notes
+    // state before this game's request so a failed load cannot leave it live.
+    [self.notesController reset];
+
     //    NSString *tmpStr = [NSString
     //    stringWithFormat:@"https://www.pente.org/gameServer/tbpgn.jsp?g=%@",[self.game
     //    gameID]];
