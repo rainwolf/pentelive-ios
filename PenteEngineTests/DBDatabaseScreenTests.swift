@@ -135,6 +135,29 @@ final class DBDatabaseScreenTests: XCTestCase {
         return (vc.value(forKey: "movesList") as! [NSNumber]).map { $0.intValue }
     }
 
+    /// BoardViewController.toDB hands over moves parsed from the server's
+    /// comma-separated string, so they arrive as NSString, not NSNumber.
+    private func makeVCWithStringMoves(game: String, moves: [String]) -> UIViewController {
+        let sb = UIStoryboard(name: "MainStoryboard", bundle: Bundle.main)
+        let vc = sb.instantiateViewController(withIdentifier: "databaseViewController")
+        vc.setValue(service, forKey: "dbService")
+        vc.setValue(NSMutableArray(array: moves), forKey: "movesList")
+        vc.setValue(game, forKey: "game")
+        vc.loadViewIfNeeded()
+        return vc
+    }
+
+    func testInjectedStringMovesFromFinishedTBGameDoNotCrash() {
+        let vc = makeVCWithStringMoves(game: "Pente", moves: ["180", "181", "200"])
+        XCTAssertEqual(line(vc).cells, [180, 181, 200])
+        XCTAssertEqual(mirror(vc), [180, 181, 200])
+    }
+
+    func testInjectedStringMovesGoGameDoNotCrash() {
+        let vc = makeVCWithStringMoves(game: "Go", moves: ["0", "1"])
+        XCTAssertEqual(mirror(vc), [0, 1])
+    }
+
     private func board(_ vc: UIViewController, _ key: String) -> UIView {
         return vc.value(forKey: key) as! UIView
     }
