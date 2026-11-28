@@ -38,6 +38,7 @@
 		24F5B3C3A96EEDEA4D1078E8 /* ArenaMyRequestsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FB2E1A032CEE396D7987441 /* ArenaMyRequestsModel.swift */; };
 		26BC2E6C4E06C896C31BD4F9 /* DBClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC5151ADD885C9D439276F94 /* DBClient.swift */; };
 		2E27DBFACEEC8484E6674E1F /* DBPlayerAutocomplete.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDA296611079266B244FB89D /* DBPlayerAutocomplete.swift */; };
+		2EF84D6959C45F769D07AFBF /* TbNoteViewControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E43C782A50D503532B347AE /* TbNoteViewControllerTests.swift */; };
 		3073157652041657C69361F9 /* DBDarkModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E3DFAB528AA0DB41BB5E041 /* DBDarkModeTests.swift */; };
 		317101D2F2CE93FC478F38D5 /* StoreAdapters.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF6E9CF83C944F2B4E0C5C8E /* StoreAdapters.swift */; };
 		32A66A1A6CD3DA16C0CEFF89 /* PenteVariantTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86AC1A8A05D560A06454D468 /* PenteVariantTests.swift */; };
@@ -330,6 +331,7 @@
 		C3B9855FDF495E23E13573A7 /* DBGamesPager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6233A1BAAA0F3BA2732C043 /* DBGamesPager.swift */; };
 		C8A606AA7A60BA30FFCB4A50 /* DBFilterStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81B69F946997563247262C59 /* DBFilterStateTests.swift */; };
 		CACA6F1D6073D24501A45B3E /* dashboard_sample.json in Resources */ = {isa = PBXBuildFile; fileRef = 1719B0CC190A38E646A3A9D8 /* dashboard_sample.json */; };
+		CB59166C7876867049E3D068 /* TbNoteViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53FF9E852DB5EC5103A4A419 /* TbNoteViewController.swift */; };
 		CBE1D67D7FB83582BFEC9AA8 /* DBBoardViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D243217420B72BD4FDBC0A4 /* DBBoardViewTests.swift */; };
 		CC02EAFCD39E557347A3C2FD /* StoreService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 739D6DA0ACE5AEC5DB36CE4F /* StoreService.swift */; };
 		CEF7661E709823AE2A325338 /* PenteGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8314997135E2AC0910B84356 /* PenteGame.swift */; };
@@ -431,6 +433,7 @@
 		51224AF90258019BB4C251FE /* DBBoardReplayTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DBBoardReplayTests.swift; sourceTree = "<group>"; };
 		5261D0FED6B8E6E0642B1623 /* LinkPolicy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LinkPolicy.swift; sourceTree = "<group>"; };
 		5358C63FD6FAECC96B89B521 /* DBPalette.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DBPalette.swift; sourceTree = "<group>"; };
+		53FF9E852DB5EC5103A4A419 /* TbNoteViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TbNoteViewController.swift; sourceTree = "<group>"; };
 		56695C43B8B3FC600459EC2F /* DashboardServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DashboardServiceTests.swift; sourceTree = "<group>"; };
 		5A7172DD5CF7CDE930E2D7F6 /* KidDetailViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KidDetailViewController.swift; sourceTree = "<group>"; };
 		5CFAC1D44728183B6FA59CD4 /* DBPreferencesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DBPreferencesTests.swift; sourceTree = "<group>"; };
@@ -711,6 +714,7 @@
 		9958ABCE685CCCB2B61E5686 /* StoreKitIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StoreKitIntegrationTests.swift; sourceTree = "<group>"; };
 		9B8F0CA4C0325E1831E3C9DF /* DBResultsViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DBResultsViewController.swift; sourceTree = "<group>"; };
 		9B9AA0E8424F26F770E4D9CD /* MoveResult.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MoveResult.swift; sourceTree = "<group>"; };
+		9E43C782A50D503532B347AE /* TbNoteViewControllerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TbNoteViewControllerTests.swift; sourceTree = "<group>"; };
 		9F7DAB76C7FC9A91EBF3E53C /* DBGameViewerViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DBGameViewerViewController.swift; sourceTree = "<group>"; };
 		A1368306455C932D8D8B7E65 /* DashboardWire.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DashboardWire.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B01 /* MessageThread.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MessageThread.swift; sourceTree = "<group>"; };
@@ -1024,6 +1028,7 @@
 				866E43422633B841080678D3 /* TbNote.swift */,
 				2F4C1A13CD117266643D41FC /* TbNoteService.swift */,
 				376EF7BC688BF32375F1ABA7 /* TbNotesController.swift */,
+				53FF9E852DB5EC5103A4A419 /* TbNoteViewController.swift */,
 			);
 			name = penteLive;
 			path = test1;
@@ -1358,6 +1363,7 @@
 				3D243217420B72BD4FDBC0A4 /* DBBoardViewTests.swift */,
 				D3E70514AECEE9EE44466AA4 /* TbNoteTests.swift */,
 				828C633042E90AEDFD1A8E5A /* TbNotesControllerTests.swift */,
+				9E43C782A50D503532B347AE /* TbNoteViewControllerTests.swift */,
 			);
 			path = PenteEngineTests;
 			sourceTree = SOURCE_ROOT;
@@ -1783,6 +1789,7 @@
 				CBE1D67D7FB83582BFEC9AA8 /* DBBoardViewTests.swift in Sources */,
 				DCC6F929859085DA68E35F2E /* TbNoteTests.swift in Sources */,
 				1A8E83DBCA5C1E873370518B /* TbNotesControllerTests.swift in Sources */,
+				2EF84D6959C45F769D07AFBF /* TbNoteViewControllerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1909,6 +1916,7 @@
 				4E110FB557A3C61B192B8C56 /* TbNote.swift in Sources */,
 				5C97BBD6B767A7969A7405AA /* TbNoteService.swift in Sources */,
 				E353258F93258838CF65FB2C /* TbNotesController.swift in Sources */,
+				CB59166C7876867049E3D068 /* TbNoteViewController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

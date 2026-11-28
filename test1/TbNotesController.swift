@@ -15,7 +15,9 @@ import UIKit
     @objc var onVisibilityChange: (() -> Void)?
 
     var fetch: (String, @escaping (TbNoteReply) -> Void) -> Void = TbNoteService.load
-    var presentEditor: (UIViewController, String, TbNote, TbNoteMode) -> Void = { _, _, _, _ in }
+    var presentEditor: (UIViewController, String, TbNote, TbNoteMode) -> Void = {
+        TbNoteViewController.present(from: $0, gid: $1, note: $2, mode: $3)
+    }
     var showError: (String) -> Void = { message in
         PenteAlert.show(withTitle: NSLocalizedString("Error", comment: ""),
                         message: message,
