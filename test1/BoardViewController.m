@@ -38,6 +38,8 @@
 // SELECTION: the chosen pair [black move5, white move6]. Declared here (not the
 // .h) so the new TB-select state stays local to the implementation.
 @property (nonatomic, strong) NSMutableArray<NSNumber *> *renjuSelectedPoints;
+@property (nonatomic, strong) TbNotesController *notesController;
+@property (nonatomic, strong) UIBarButtonItem *notesBarItem;
 // Drives the unread-message blink frame by frame (see -refreshMessageBarItem).
 @property (nonatomic, strong) NSTimer *messageBlinkTimer;
 // YES from notifyNewMessage until the message is opened; lets the blink stop
@@ -110,6 +112,18 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+
+    __weak typeof(self) weakSelf = self;
+    self.notesController = [[TbNotesController alloc] init];
+    self.notesController.onVisibilityChange = ^{
+        [weakSelf applyNotesBarItem];
+    };
+    self.notesBarItem = [[UIBarButtonItem alloc]
+        initWithImage:[UIImage systemImageNamed:@"note.text"]
+                style:UIBarButtonItemStylePlain
+               target:self
+               action:@selector(notesTap:)];
+    self.notesBarItem.accessibilityLabel = NSLocalizedString(@"Notes", nil);
 
     penteGame = [[LegacyPenteGame alloc] init];
     engine = [[SwiftPenteGame alloc] initWithVariant:PenteVariantPente];
@@ -383,6 +397,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                         positiveSpacer, nil]
                           animated:YES];
     }
+    [self applyNotesBarItem];
     dPenteChoiceLabel.text = NSLocalizedString(@"Play as", nil);
 
     CGFloat bottomOffset = 0;
@@ -2358,6 +2373,10 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
     messageAuthorsHistory = [[NSMutableDictionary alloc] init];
     isLastMove = YES;
 
+    // The controller is reused across games: drop the previous game's notes
+    // state before this game's request so a failed load cannot leave it live.
+    [self.notesController reset];
+
     //    NSString *tmpStr = [NSString
     //    stringWithFormat:@"https://www.pente.org/gameServer/tbpgn.jsp?g=%@",[self.game
     //    gameID]];
@@ -2439,6 +2458,8 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
              strongSelf->viewerIsPlayer = role.isPlayer;
              strongSelf->myMessageLabel = role.myLabel;
              strongSelf->iAmPlayer1 = iAmP1;
+             [strongSelf.notesController loadWithGameID:strongSelf.game.gameID
+                                               isPlayer:role.isPlayer];
              [strongSelf.game setGameType:jsonResponse[@"gameName"]];
              isGoGame = ([strongSelf.game.gameType hasPrefix:@"Go"] &&
                          ![strongSelf.game.gameType hasPrefix:@"Gomoku"]) ||
@@ -3297,40 +3318,80 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                          completion:nil];
 
     } else {
-        UIAlertController *subscribersOnlyController = [UIAlertController
-            alertControllerWithTitle:NSLocalizedString(@"Action not available",
-                                                       nil)
-                             message:
-                                 NSLocalizedString(
-                                     @"Request undo is a feature available to "
+        [self presentSubscribersOnlyWithMessage:
+                   NSLocalizedString(@"Request undo is a feature available to "
                                      @"subscribers only.",
                                      nil)
-                      preferredStyle:UIAlertControllerStyleActionSheet];
-        UIAlertAction *cancelAction =
-            [UIAlertAction actionWithTitle:NSLocalizedString(@"dismiss", nil)
-                                     style:UIAlertActionStyleCancel
-                                   handler:^(UIAlertAction *action){
-                                   }];
-        UIAlertAction *subscribeAction = [UIAlertAction
-            actionWithTitle:NSLocalizedString(@"subscription info", nil)
-                      style:UIAlertActionStyleDefault
-                    handler:^(UIAlertAction *action) {
-                        [StoreViewController presentFrom:self];
-                    }];
-        [subscribersOnlyController addAction:cancelAction];
-        [subscribersOnlyController addAction:subscribeAction];
+                       fromBarItem:nil];
+    }
+}
 
-        if (subscribersOnlyController.popoverPresentationController != nil) {
+- (void)presentSubscribersOnlyWithMessage:(NSString *)message
+                             fromBarItem:(nullable UIBarButtonItem *)item {
+    UIAlertController *subscribersOnlyController = [UIAlertController
+        alertControllerWithTitle:NSLocalizedString(@"Action not available",
+                                                   nil)
+                         message:message
+                  preferredStyle:UIAlertControllerStyleActionSheet];
+    UIAlertAction *cancelAction =
+        [UIAlertAction actionWithTitle:NSLocalizedString(@"dismiss", nil)
+                                 style:UIAlertActionStyleCancel
+                               handler:^(UIAlertAction *action){
+                               }];
+    UIAlertAction *subscribeAction = [UIAlertAction
+        actionWithTitle:NSLocalizedString(@"subscription info", nil)
+                  style:UIAlertActionStyleDefault
+                handler:^(UIAlertAction *action) {
+                    [StoreViewController presentFrom:self];
+                }];
+    [subscribersOnlyController addAction:cancelAction];
+    [subscribersOnlyController addAction:subscribeAction];
+
+    if (subscribersOnlyController.popoverPresentationController != nil) {
+        if (item != nil) {
+            subscribersOnlyController.popoverPresentationController
+                .barButtonItem = item;
+        } else {
             [subscribersOnlyController.popoverPresentationController
                 setSourceView:submitButton];
             [subscribersOnlyController.popoverPresentationController
                 setSourceRect:submitButton.bounds];
         }
-
-        [self presentViewController:subscribersOnlyController
-                           animated:YES
-                         completion:nil];
     }
+
+    [self presentViewController:subscribersOnlyController
+                       animated:YES
+                     completion:nil];
+}
+
+- (void)applyNotesBarItem {
+    PenteNavigationViewController *navControllor =
+        (PenteNavigationViewController *)self.navigationController;
+    NSMutableArray<UIBarButtonItem *> *items =
+        [self.navigationItem.rightBarButtonItems mutableCopy]
+            ?: [NSMutableArray array];
+    [items removeObject:self.notesBarItem];
+    if (self.notesController.isVisible) {
+        self.notesBarItem.image = [UIImage
+            systemImageNamed:(navControllor.player.subscriber ? @"note.text"
+                                                              : @"lock")];
+        [items addObject:self.notesBarItem];
+    }
+    [self.navigationItem setRightBarButtonItems:items animated:NO];
+}
+
+- (void)notesTap:(UIBarButtonItem *)sender {
+    __weak typeof(self) weakSelf = self;
+    [self.notesController
+             openFrom:self
+        subscribersOnly:^{
+            [weakSelf
+                presentSubscribersOnlyWithMessage:
+                    NSLocalizedString(@"Private notes are a feature available "
+                                      @"to subscribers only.",
+                                      nil)
+                                      fromBarItem:sender];
+        }];
 }
 
 - (void)presentUndoOptions {
