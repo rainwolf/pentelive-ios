@@ -208,6 +208,11 @@
         movesList = [[NSMutableArray alloc] init];
         [self resetState];
     }
+    // BoardViewController.toDB passes moves as NSStrings; the Swift side
+    // needs NSNumbers (a string element traps when read).
+    NSMutableArray *numericMoves = [NSMutableArray arrayWithCapacity:movesList.count];
+    for (id m in movesList) { [numericMoves addObject:@([m intValue])]; }
+    movesList = numericMoves;
     // Always after the block above, so a movesList handed in by
     // BoardViewController.toDB seeds the line too.
     line = [[DBLine alloc] initWithGame:[DBGameCatalog gameIdForName:game]
