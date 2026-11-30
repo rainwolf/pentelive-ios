@@ -3365,16 +3365,16 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
 }
 
 - (void)applyNotesBarItem {
-    PenteNavigationViewController *navControllor =
-        (PenteNavigationViewController *)self.navigationController;
     NSMutableArray<UIBarButtonItem *> *items =
         [self.navigationItem.rightBarButtonItems mutableCopy]
             ?: [NSMutableArray array];
     [items removeObject:self.notesBarItem];
     if (self.notesController.isVisible) {
-        self.notesBarItem.image = [UIImage
-            systemImageNamed:(navControllor.player.subscriber ? @"note.text"
-                                                              : @"lock")];
+        BOOL hasNote = self.notesController.hasNote;
+        self.notesBarItem.image = [UIImage systemImageNamed:@"note.text"];
+        self.notesBarItem.tintColor = hasNote ? [UIColor orangeColor] : nil;
+        self.notesBarItem.accessibilityValue =
+            hasNote ? NSLocalizedString(@"has a note", nil) : nil;
         [items addObject:self.notesBarItem];
     }
     [self.navigationItem setRightBarButtonItems:items animated:NO];
@@ -3387,8 +3387,10 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
         subscribersOnly:^{
             [weakSelf
                 presentSubscribersOnlyWithMessage:
-                    NSLocalizedString(@"Private notes are a feature available "
-                                      @"to subscribers only.",
+                    NSLocalizedString(@"Keep private notes on this game, such "
+                                      @"as your plan or ideas for later "
+                                      @"moves. Only you can see them. Notes "
+                                      @"are a subscriber feature.",
                                       nil)
                                       fromBarItem:sender];
         }];

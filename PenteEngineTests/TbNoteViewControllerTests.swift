@@ -66,6 +66,34 @@ final class TbNoteViewControllerTests: XCTestCase {
         XCTAssertEqual(log.calls[1].updated, 6)
     }
 
+    func testPlaceholderShownOnlyWhenEmpty() {
+        let (vc, _) = make(note("", true, nil), .edit)
+        XCTAssertFalse(vc.placeholderLabel.isHidden)
+        XCTAssertFalse(vc.placeholderLabel.text?.isEmpty ?? true)
+        type(vc, "x")
+        XCTAssertTrue(vc.placeholderLabel.isHidden)
+        type(vc, "")
+        XCTAssertFalse(vc.placeholderLabel.isHidden)
+        let (full, _) = make(note("abc", true, 1), .edit)
+        XCTAssertTrue(full.placeholderLabel.isHidden)
+    }
+
+    func testSaveAndConflictReportStoredText() {
+        let (vc, log) = make(note("a", true, 5), .edit)
+        var reported: [String] = []
+        vc.onNoteChanged = { reported.append($0) }
+        type(vc, "new")
+        vc.saveTapped()
+        log.completion?(.note(note("new", true, 6)))
+        type(vc, "")
+        vc.saveTapped()
+        log.completion?(.note(note("", true, 7)))
+        type(vc, "mine")
+        vc.saveTapped()
+        log.completion?(.conflict(note("theirs", true, 9)))
+        XCTAssertEqual(reported, ["new", "", "theirs"])
+    }
+
     private func conflicted() -> (TbNoteViewController, SaveLog) {
         let (vc, log) = make(note("a", true, 5), .edit)
         type(vc, "mine")
