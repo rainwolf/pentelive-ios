@@ -209,4 +209,42 @@ final class DashboardMappingTests: XCTestCase {
         XCTAssertEqual(d.flags.tbHills, 1, "skipped hills must not be counted")
         XCTAssertEqual(d.flags.tbRatings, 0)
     }
+
+    func testGlyphSwapsDotForCheck() {
+        XCTAssertEqual(TournamentRowIndicator.glyph(registered: false), "\u{25CF}")
+        XCTAssertEqual(TournamentRowIndicator.glyph(registered: true), "\u{2713}")
+    }
+
+    func testGlyphsAreSingleUTF16Unit() {
+        // GamesTableViewController colours/fonts NSMakeRange(0, 1).
+        XCTAssertEqual(TournamentRowIndicator.glyph(registered: true).utf16.count, 1)
+        XCTAssertEqual(TournamentRowIndicator.glyph(registered: false).utf16.count, 1)
+    }
+
+    func testCheckHasNoEmojiPresentation() {
+        let s = TournamentRowIndicator.glyph(registered: true).unicodeScalars
+        XCTAssertEqual(s.count, 1)
+        XCTAssertFalse(s.first!.properties.isEmojiPresentation)
+    }
+
+    func testAccessibilityLabel() {
+        // Registered: title, then the subtitle (which the custom label would otherwise drop), then "signed up".
+        XCTAssertEqual(
+            TournamentRowIndicator.accessibilityLabel(name: "Spring Open", game: "tb-Pente",
+                                                      detail: "Registration is open until 12/01/26", registered: true),
+            "Spring Open - (tb-Pente), Registration is open until 12/01/26, signed up")
+        XCTAssertEqual(
+            TournamentRowIndicator.accessibilityLabel(name: "Spring Open", game: "tb-Pente", detail: nil, registered: true),
+            "Spring Open - (tb-Pente), signed up")
+        XCTAssertEqual(
+            TournamentRowIndicator.accessibilityLabel(name: "Spring Open", game: "tb-Pente", detail: "", registered: true),
+            "Spring Open - (tb-Pente), signed up")
+        XCTAssertNil(TournamentRowIndicator.accessibilityLabel(name: "Spring Open", game: "tb-Pente",
+                                                               detail: "Registration is open until 12/01/26", registered: false))
+    }
+
+    func testSignedUpStringIsLocalized() {
+        // key == value here, so testAccessibilityLabel alone cannot catch a missing key.
+        XCTAssertNotEqual(Bundle.main.localizedString(forKey: "signed up", value: "MISSING", table: nil), "MISSING")
+    }
 }

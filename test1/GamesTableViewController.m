@@ -1379,9 +1379,11 @@ CGFloat bottomOffset = 0;
                 reuseIdentifier:@"tournament"];
         }
         tmpStr = [[NSMutableAttributedString alloc]
-            initWithString:[NSString stringWithFormat:@"\u25CF  %@ - (%@)",
-                                                      [tourney name],
-                                                      [tourney game]]];
+            initWithString:[NSString
+                       stringWithFormat:@"%@  %@ - (%@)",
+                                        [TournamentRowIndicator
+                                            glyphForRegistered:[tourney registered]],
+                                        [tourney name], [tourney game]]];
         [tmpStr addAttribute:NSFontAttributeName
                        value:[UIFont fontWithName:@"HelveticaNeue-Bold" size:18]
                        range:NSMakeRange(0, 1)];
@@ -1419,6 +1421,13 @@ CGFloat bottomOffset = 0;
         //        fontWithName:@"HelveticaNeue" size:16.f] range:NSMakeRange(0,
         //        [tmpStr length])];
         cell.textLabel.attributedText = tmpStr;
+        // Set on every pass: the "tournament" cell is reused (nil clears it).
+        // Includes the subtitle, which a custom label would otherwise drop.
+        cell.accessibilityLabel = [TournamentRowIndicator
+            accessibilityLabelForName:[tourney name]
+                                 game:[tourney game]
+                               detail:cell.detailTextLabel.text
+                           registered:[tourney registered]];
         [cell setUserInteractionEnabled:YES];
         [cell setAccessoryType:UITableViewCellAccessoryDisclosureIndicator];
     }
