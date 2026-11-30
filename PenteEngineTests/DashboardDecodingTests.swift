@@ -38,4 +38,16 @@ final class DashboardDecodingTests: XCTestCase {
         let wire = try JSONDecoder().decode(WireDashboard.self, from: json)
         XCTAssertNil(wire.invitationsReceived)
     }
+
+    func testDecodesRegisteredTrueFalseMissing() throws {
+        let json = """
+        {"tournaments":[
+          {"name":"A","eventId":1,"numRounds":0,"gameName":"tb-Pente","status":1,"date":"d","registered":true},
+          {"name":"B","eventId":2,"numRounds":0,"gameName":"tb-Pente","status":1,"date":"d","registered":false},
+          {"name":"C","eventId":3,"numRounds":0,"gameName":"tb-Pente","status":1,"date":"d"}
+        ]}
+        """
+        let wire = try JSONDecoder().decode(WireDashboard.self, from: Data(json.utf8))
+        XCTAssertEqual(wire.tournaments?.map { $0.registered }, [true, false, nil])
+    }
 }

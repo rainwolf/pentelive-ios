@@ -151,6 +151,7 @@ enum DashboardMapping {
             t.game = w.gameName
             t.tournamentState = w.status?.value
             t.date = w.date
+            t.registered = w.registered ?? false
             return t
         }
 
@@ -176,5 +177,28 @@ enum DashboardMapping {
                          publicInvitations: open, messages: messages,
                          tournaments: tournaments, hills: hills, ratingStats: ratings,
                          onlinePlayers: online, avatarUsernames: avatars, flags: flags)
+    }
+}
+
+/// Status glyph + VoiceOver text for a dashboard tournament row (spec D1/D3).
+@objc(TournamentRowIndicator)
+final class TournamentRowIndicator: NSObject {
+    // Both glyphs must stay one UTF-16 unit with no emoji presentation:
+    // GamesTableViewController styles NSMakeRange(0, 1) with the status colour.
+    @objc(glyphForRegistered:)
+    static func glyph(registered: Bool) -> String {
+        registered ? "\u{2713}" : "\u{25CF}"
+    }
+
+    // Includes the subtitle: setting accessibilityLabel replaces the Subtitle cell's
+    // default title+subtitle reading.
+    @objc(accessibilityLabelForName:game:detail:registered:)
+    static func accessibilityLabel(name: String?, game: String?, detail: String?, registered: Bool) -> String? {
+        guard registered else { return nil }
+        let signedUp = NSLocalizedString("signed up", comment: "VoiceOver suffix on a tournament row the player is registered in")
+        var parts = ["\(name ?? "") - (\(game ?? ""))"]
+        if let detail = detail, !detail.isEmpty { parts.append(detail) }
+        parts.append(signedUp)
+        return parts.joined(separator: ", ")
     }
 }

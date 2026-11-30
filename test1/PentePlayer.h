@@ -84,6 +84,7 @@ BOOL developmentEnabled(void);
 }
 @property(nonatomic, retain) NSString *game, *name, *tournamentID, *round,
     *tournamentState, *date;
+@property(nonatomic, assign) BOOL registered;
 @end
 
 @interface KingOfTheHill : NSObject {

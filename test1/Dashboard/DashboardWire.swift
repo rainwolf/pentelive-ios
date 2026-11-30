@@ -84,6 +84,7 @@ struct WireTournament: Decodable {
     let gameName: String?
     let status: FlexibleString?
     let date: String?
+    let registered: Bool?
 }
 
 struct WireDashboard: Decodable {
