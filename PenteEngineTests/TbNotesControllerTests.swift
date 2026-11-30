@@ -8,6 +8,7 @@ final class TbNotesControllerTests: XCTestCase {
         var presented: [(gid: String, note: TbNote, mode: TbNoteMode)] = []
         var errors: [String] = []
         var changes = 0
+        var noteChanged: ((String) -> Void)?
     }
 
     let edit = TbNote(note: "", canEdit: true, updated: nil)
@@ -18,7 +19,10 @@ final class TbNotesControllerTests: XCTestCase {
         let log = Log()
         let c = TbNotesController()
         c.fetch = { gid, done in log.fetches.append((gid, done)) }
-        c.presentEditor = { _, gid, note, mode in log.presented.append((gid, note, mode)) }
+        c.presentEditor = { _, gid, note, mode, changed in
+            log.presented.append((gid, note, mode))
+            log.noteChanged = changed
+        }
         c.showError = { log.errors.append($0) }
         c.onVisibilityChange = { log.changes += 1 }
         return (c, log)
@@ -152,5 +156,72 @@ final class TbNotesControllerTests: XCTestCase {
         c.load(gameID: "2", isPlayer: true)
         log.fetches[0].done(.note(edit))
         XCTAssertTrue(log.presented.isEmpty)
+    }
+
+    // MARK: - hasNote (orange icon state)
+
+    func testHasNoteFollowsLoadedNote() {
+        let (c, log) = make()
+        XCTAssertFalse(c.hasNote)
+        c.load(gameID: "1", isPlayer: true)
+        log.fetches[0].done(.note(TbNote(note: "plan", canEdit: true, updated: 1)))
+        XCTAssertTrue(c.isVisible)
+        XCTAssertTrue(c.hasNote)
+    }
+
+    func testWhitespaceOnlyNoteIsNotANote() {
+        let (c, log) = make()
+        c.load(gameID: "1", isPlayer: true)
+        log.fetches[0].done(.note(TbNote(note: " \n\t ", canEdit: true, updated: 1)))
+        XCTAssertFalse(c.hasNote)
+    }
+
+    func testHasNoteClearsOnNewGameResetAndFailure() {
+        let (c, log) = make()
+        let full = TbNote(note: "plan", canEdit: true, updated: 1)
+        c.load(gameID: "1", isPlayer: true)
+        log.fetches[0].done(.note(full))
+        c.load(gameID: "2", isPlayer: true)
+        XCTAssertFalse(c.hasNote)
+        log.fetches[1].done(.note(full))
+        XCTAssertTrue(c.hasNote)
+        c.reset()
+        XCTAssertFalse(c.hasNote)
+        c.load(gameID: "3", isPlayer: true)
+        log.fetches[2].done(.note(full))
+        c.load(gameID: "3", isPlayer: true)
+        log.fetches[3].done(.invalid)
+        XCTAssertFalse(c.hasNote)
+    }
+
+    func testEditorSaveAndClearUpdateHasNote() {
+        let (c, log) = makeVisible()
+        XCTAssertFalse(c.hasNote)
+        c.open(from: UIViewController(), subscribersOnly: {})
+        log.fetches[0].done(.note(edit))
+        log.changes = 0
+        log.noteChanged?("my plan")
+        XCTAssertTrue(c.hasNote)
+        XCTAssertEqual(log.changes, 1)
+        log.noteChanged?("  ")
+        XCTAssertFalse(c.hasNote)
+        XCTAssertEqual(log.changes, 2)
+    }
+
+    func testStaleEditorCallbackIgnoredAfterGameChange() {
+        let (c, log) = makeVisible()
+        c.open(from: UIViewController(), subscribersOnly: {})
+        log.fetches[0].done(.note(edit))
+        c.load(gameID: "2", isPlayer: true)
+        log.noteChanged?("late")
+        XCTAssertFalse(c.hasNote)
+    }
+
+    func testNonSubscriberWithNoteStillSeesNoteIndicator() {
+        let (c, log) = makeVisible()
+        c.open(from: UIViewController(), subscribersOnly: {})
+        log.fetches[0].done(.note(lapsed))
+        XCTAssertTrue(c.hasNote)
+        XCTAssertEqual(log.presented.last?.mode, .readOnly)
     }
 }

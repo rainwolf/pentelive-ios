@@ -81,6 +81,12 @@ enum TbNotes {
         length(text) > maxLength
     }
 
+    /// True when the stored note has anything besides whitespace.
+    static func hasNote(_ text: String?) -> Bool {
+        guard let text else { return false }
+        return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     static func updatedParam(_ updated: Int64?) -> String {
         updated.map { String($0) } ?? ""
     }

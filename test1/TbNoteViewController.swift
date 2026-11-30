@@ -15,8 +15,11 @@ final class TbNoteViewController: UIViewController, UITextViewDelegate, UIAdapti
     private let gid: String
     private let saveAction: (String, String, Int64?, @escaping (TbNoteReply) -> Void) -> Void
     private var savedText: String
+    /// Called with the stored note text after a save or a conflict reload.
+    var onNoteChanged: ((String) -> Void)?
     private var saving = false
     private let hintLabel = UILabel()
+    let placeholderLabel = UILabel()
 
     var isDirty: Bool {
         textView.text != savedText
@@ -43,8 +46,11 @@ final class TbNoteViewController: UIViewController, UITextViewDelegate, UIAdapti
 
     // MARK: - Presentation
 
-    static func present(from presenter: UIViewController, gid: String, note: TbNote, mode: TbNoteMode) {
+    static func present(from presenter: UIViewController, gid: String, note: TbNote, mode: TbNoteMode,
+                        onNoteChanged: ((String) -> Void)? = nil)
+    {
         let editor = TbNoteViewController(gid: gid, note: note, mode: mode)
+        editor.onNoteChanged = onNoteChanged
         let nav = UINavigationController(rootViewController: editor)
         nav.modalPresentationStyle = .formSheet
         nav.presentationController?.delegate = editor
@@ -57,7 +63,7 @@ final class TbNoteViewController: UIViewController, UITextViewDelegate, UIAdapti
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
 
-        hintLabel.text = NSLocalizedString("Only you can see this note.", comment: "TB notes hint")
+        hintLabel.text = NSLocalizedString("Only you can see this note. Use it for your plan or ideas for later moves.", comment: "TB notes hint")
         hintLabel.font = .preferredFont(forTextStyle: .footnote)
         hintLabel.textColor = .secondaryLabel
         hintLabel.adjustsFontForContentSizeCategory = true
@@ -72,6 +78,19 @@ final class TbNoteViewController: UIViewController, UITextViewDelegate, UIAdapti
         textView.textContainerInset = UIEdgeInsets(top: 8, left: 4, bottom: 8, right: 4)
         textView.text = savedText
         textView.delegate = self
+        placeholderLabel.text = NSLocalizedString("Write your plan or ideas for later moves...", comment: "TB notes placeholder")
+        placeholderLabel.font = .preferredFont(forTextStyle: .body)
+        placeholderLabel.adjustsFontForContentSizeCategory = true
+        placeholderLabel.textColor = .placeholderText
+        placeholderLabel.numberOfLines = 0
+        placeholderLabel.isAccessibilityElement = false
+        placeholderLabel.translatesAutoresizingMaskIntoConstraints = false
+        textView.addSubview(placeholderLabel)
+        NSLayoutConstraint.activate([
+            placeholderLabel.topAnchor.constraint(equalTo: textView.topAnchor, constant: 8),
+            placeholderLabel.leadingAnchor.constraint(equalTo: textView.leadingAnchor, constant: 9),
+            placeholderLabel.widthAnchor.constraint(equalTo: textView.widthAnchor, constant: -18),
+        ])
         textView.setContentHuggingPriority(.defaultLow, for: .vertical)
 
         statusLabel.font = .preferredFont(forTextStyle: .footnote)
@@ -162,6 +181,7 @@ final class TbNoteViewController: UIViewController, UITextViewDelegate, UIAdapti
             navigationItem.rightBarButtonItem = nil
         }
         let text = textView.text ?? ""
+        placeholderLabel.isHidden = !text.isEmpty
         saveItem?.isEnabled = editing && isDirty && !TbNotes.isTooLong(text) && !saving
         counterLabel.text = "\(TbNotes.length(text)) / \(TbNotes.maxLength)"
         counterLabel.textColor = TbNotes.isTooLong(text) ? .systemRed : .secondaryLabel
@@ -196,10 +216,12 @@ final class TbNoteViewController: UIViewController, UITextViewDelegate, UIAdapti
             savedText = note.note
             serverUpdated = note.updated
             statusLabel.text = NSLocalizedString("Saved", comment: "")
+            onNoteChanged?(note.note)
         case let .conflict(note):
             serverUpdated = note.updated
             savedText = note.note
             conflictTextView.text = note.note
+            onNoteChanged?(note.note)
             conflictView.isHidden = false
             mode = note.canEdit ? .edit : .readOnly
             statusLabel.text = NSLocalizedString("This note was changed on another device", comment: "TB notes conflict")

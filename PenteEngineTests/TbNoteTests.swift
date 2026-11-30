@@ -2,6 +2,14 @@
 import XCTest
 
 final class TbNoteTests: XCTestCase {
+    func testHasNote() {
+        XCTAssertFalse(TbNotes.hasNote(nil))
+        XCTAssertFalse(TbNotes.hasNote(""))
+        XCTAssertFalse(TbNotes.hasNote("  \n\t "))
+        XCTAssertTrue(TbNotes.hasNote("a"))
+        XCTAssertTrue(TbNotes.hasNote("  a  "))
+    }
+
     func d(_ s: String) -> Data {
         Data(s.utf8)
     }
