@@ -151,6 +151,7 @@ enum DashboardMapping {
             t.game = w.gameName
             t.tournamentState = w.status?.value
             t.date = w.date
+            t.registered = w.registered ?? false
             return t
         }
 

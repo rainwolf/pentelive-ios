@@ -93,6 +93,24 @@ final class DashboardMappingTests: XCTestCase {
         XCTAssertEqual(t.date, "2024-03-01")
     }
 
+    func testTournamentRegisteredMissingIsFalse() throws {
+        // dashboard_sample.json has no "registered" key (old server).
+        let t = try XCTUnwrap(loadDashboard().tournaments.first)
+        XCTAssertFalse(t.registered)
+    }
+
+    func testTournamentRegisteredMapping() throws {
+        let json = """
+        {"tournaments":[
+          {"name":"A","eventId":1,"numRounds":0,"gameName":"tb-Pente","status":1,"date":"d","registered":true},
+          {"name":"B","eventId":2,"numRounds":0,"gameName":"tb-Pente","status":3,"date":"d","registered":false}
+        ]}
+        """
+        let wire = try JSONDecoder().decode(WireDashboard.self, from: Data(json.utf8))
+        let ts = DashboardMapping.map(wire).tournaments
+        XCTAssertEqual(ts.map { $0.registered }, [true, false])
+    }
+
     func testSentInvitationMapping() throws {
         let g = try XCTUnwrap(loadDashboard().sentInvitations.first)
         XCTAssertEqual(g.gameID, "9001")
