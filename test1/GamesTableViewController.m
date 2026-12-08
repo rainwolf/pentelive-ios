@@ -991,10 +991,7 @@ CGFloat bottomOffset = 0;
                     reuseIdentifier:CellWithUnreadImageIdentifier];
             }
             imgV = [UIImage imageNamed:@"unread.png"];
-            cell.backgroundColor = [UIColor colorWithRed:222.0 / 256
-                                                   green:236.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            cell.backgroundColor = [PenteColors rowHighlight];
         } else {
             NSString *opponent = [message author];
             imgV = [self.player.avatars objectForKey:opponent];
@@ -1021,7 +1018,7 @@ CGFloat bottomOffset = 0;
             NSMutableAttributedString *str = [[NSMutableAttributedString alloc]
                 initWithString:[message subject]];
             [str addAttribute:NSForegroundColorAttributeName
-                        value:[UIColor blackColor]
+                        value:[UIColor labelColor]
                         range:NSMakeRange(0, [str length])];
             cell.detailTextLabel.attributedText = str;
             if ([message.nameColor isEqual:UIColorFromRGB(0)]) {
@@ -1032,14 +1029,14 @@ CGFloat bottomOffset = 0;
                     len--;
                 }
                 [str addAttribute:NSForegroundColorAttributeName
-                            value:[UIColor blackColor]
+                            value:[UIColor labelColor]
                             range:NSMakeRange(0, len)];
                 cell.textLabel.attributedText = str;
             }
             str = [[NSMutableAttributedString alloc]
                 initWithAttributedString:cell.ratingLabel.attributedText];
             [str addAttribute:NSForegroundColorAttributeName
-                        value:[UIColor blackColor]
+                        value:[UIColor labelColor]
                         range:NSMakeRange(0, [str length])];
             cell.ratingLabel.attributedText = str;
         } else {
@@ -1093,15 +1090,12 @@ CGFloat bottomOffset = 0;
         [cell setSelectionStyle:UITableViewCellSelectionStyleNone];
         cell.imageView.image = imgV;
         if ([[game ratedNot] rangeOfString:@"KotH"].location != NSNotFound) {
-            cell.backgroundColor = [UIColor colorWithRed:222.0 / 256
-                                                   green:236.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            cell.backgroundColor = [PenteColors rowHighlight];
         } else {
             if (@available(iOS 13.0, *)) {
                 cell.backgroundColor = [UIColor systemBackgroundColor];
             } else {
-                cell.backgroundColor = [UIColor whiteColor];
+                cell.backgroundColor = [UIColor systemBackgroundColor];
             }
         }
         if ([[game ratedNot] containsString:@"KotH"]) {
@@ -1109,7 +1103,7 @@ CGFloat bottomOffset = 0;
                 [[NSMutableAttributedString alloc]
                     initWithAttributedString:cell.ratingLabel.attributedText];
             [attStr addAttribute:NSForegroundColorAttributeName
-                           value:[UIColor blackColor]
+                           value:[UIColor labelColor]
                            range:NSMakeRange(2, [attStr length] - 2)];
             cell.ratingLabel.attributedText = attStr;
             attStr = [[NSMutableAttributedString alloc]
@@ -1119,7 +1113,7 @@ CGFloat bottomOffset = 0;
                 len--;
             }
             [attStr addAttribute:NSForegroundColorAttributeName
-                           value:[UIColor blackColor]
+                           value:[UIColor labelColor]
                            range:NSMakeRange(0, len)];
             cell.textLabel.attributedText = attStr;
         }
@@ -1156,7 +1150,7 @@ CGFloat bottomOffset = 0;
         cell.detailTextLabel.text = txtStr;
         [cell setAccessoryType:UITableViewCellAccessoryDisclosureIndicator];
         [cell setUserInteractionEnabled:YES];
-        cell.backgroundColor = [UIColor whiteColor];
+        cell.backgroundColor = [UIColor systemBackgroundColor];
         if (imgV) {
             cell.imageView.image = imgV;
         } else {
@@ -1165,15 +1159,12 @@ CGFloat bottomOffset = 0;
                                                                [game myColor]]];
         }
         if ([[game ratedNot] containsString:@"Tournament"]) {
-            cell.backgroundColor = [UIColor colorWithRed:222.0 / 256
-                                                   green:236.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            cell.backgroundColor = [PenteColors rowHighlight];
             NSMutableAttributedString *attStr =
                 [[NSMutableAttributedString alloc]
                     initWithAttributedString:cell.ratingLabel.attributedText];
             [attStr addAttribute:NSForegroundColorAttributeName
-                           value:[UIColor blackColor]
+                           value:[UIColor labelColor]
                            range:NSMakeRange(2, [attStr length] - 2)];
             cell.ratingLabel.attributedText = attStr;
             if ([game.nameColor isEqual:UIColorFromRGB(0)]) {
@@ -1184,7 +1175,7 @@ CGFloat bottomOffset = 0;
                     len--;
                 }
                 [attStr addAttribute:NSForegroundColorAttributeName
-                               value:[UIColor blackColor]
+                               value:[UIColor labelColor]
                                range:NSMakeRange(0, len)];
                 cell.textLabel.attributedText = attStr;
             }
@@ -1192,7 +1183,7 @@ CGFloat bottomOffset = 0;
             if (@available(iOS 13.0, *)) {
                 cell.backgroundColor = [UIColor systemBackgroundColor];
             } else {
-                cell.backgroundColor = [UIColor whiteColor];
+                cell.backgroundColor = [UIColor systemBackgroundColor];
             }
         }
     }
@@ -1242,20 +1233,14 @@ CGFloat bottomOffset = 0;
         [cell setSelectionStyle:UITableViewCellSelectionStyleNone];
         cell.imageView.image = imgV;
         if ([[game ratedNot] containsString:@"KotH"]) {
-            cell.backgroundColor = [UIColor colorWithRed:222.0 / 256
-                                                   green:236.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            cell.backgroundColor = [PenteColors rowHighlight];
         } else if ([[game ratedNot] containsString:@", beginner"]) {
-            cell.backgroundColor = [UIColor colorWithRed:242.0 / 256
-                                                   green:249.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            cell.backgroundColor = [PenteColors beginnerHighlight];
         } else {
             if (@available(iOS 13.0, *)) {
                 cell.backgroundColor = [UIColor systemBackgroundColor];
             } else {
-                cell.backgroundColor = [UIColor whiteColor];
+                cell.backgroundColor = [UIColor systemBackgroundColor];
             }
         }
         if ([[game ratedNot] containsString:@"KotH"] ||
@@ -1264,7 +1249,7 @@ CGFloat bottomOffset = 0;
                 [[NSMutableAttributedString alloc]
                     initWithAttributedString:cell.ratingLabel.attributedText];
             [attStr addAttribute:NSForegroundColorAttributeName
-                           value:[UIColor blackColor]
+                           value:[UIColor labelColor]
                            range:NSMakeRange(2, [attStr length] - 2)];
             cell.ratingLabel.attributedText = attStr;
             if ([game.nameColor isEqual:UIColorFromRGB(0)]) {
@@ -1275,7 +1260,7 @@ CGFloat bottomOffset = 0;
                     len--;
                 }
                 [attStr addAttribute:NSForegroundColorAttributeName
-                               value:[UIColor blackColor]
+                               value:[UIColor labelColor]
                                range:NSMakeRange(0, len)];
                 cell.textLabel.attributedText = attStr;
             }
@@ -1317,15 +1302,12 @@ CGFloat bottomOffset = 0;
         [cell setSelectionStyle:UITableViewCellSelectionStyleNone];
         [cell setAccessoryType:UITableViewCellAccessoryDisclosureIndicator];
         if ([[game ratedNot] rangeOfString:@"KotH"].location != NSNotFound) {
-            cell.backgroundColor = [UIColor colorWithRed:222.0 / 256
-                                                   green:236.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            cell.backgroundColor = [PenteColors rowHighlight];
         } else {
             if (@available(iOS 13.0, *)) {
                 cell.backgroundColor = [UIColor systemBackgroundColor];
             } else {
-                cell.backgroundColor = [UIColor whiteColor];
+                cell.backgroundColor = [UIColor systemBackgroundColor];
             }
         }
         if ([[game ratedNot] containsString:@"KotH"] ||
@@ -1335,14 +1317,14 @@ CGFloat bottomOffset = 0;
                     initWithAttributedString:cell.ratingLabel.attributedText];
             if (attStr.length > 2) {
                 [attStr addAttribute:NSForegroundColorAttributeName
-                               value:[UIColor blackColor]
+                               value:[UIColor labelColor]
                                range:NSMakeRange(2, [attStr length] - 2)];
                 cell.ratingLabel.attributedText = attStr;
             }
             attStr = [[NSMutableAttributedString alloc]
                 initWithAttributedString:cell.textLabel.attributedText];
             [attStr addAttribute:NSForegroundColorAttributeName
-                           value:[UIColor blackColor]
+                           value:[UIColor labelColor]
                            range:NSMakeRange(0, [attStr length])];
             cell.textLabel.attributedText = attStr;
         }
@@ -1386,7 +1368,7 @@ CGFloat bottomOffset = 0;
         cell.detailTextLabel.text = txtStr;
         [cell setUserInteractionEnabled:YES];
         [cell setAccessoryType:UITableViewCellAccessoryDisclosureIndicator];
-        cell.backgroundColor = [UIColor whiteColor];
+        cell.backgroundColor = [UIColor systemBackgroundColor];
         if (imgV) {
             //            [cell.imageView setBounds:CGRectMake(0,0,
             //            cell.contentView.bounds.size.height,
@@ -1399,15 +1381,12 @@ CGFloat bottomOffset = 0;
                                                                [game myColor]]];
         }
         if ([[game ratedNot] containsString:@"Tournament"]) {
-            cell.backgroundColor = [UIColor colorWithRed:222.0 / 256
-                                                   green:236.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            cell.backgroundColor = [PenteColors rowHighlight];
             NSMutableAttributedString *attStr =
                 [[NSMutableAttributedString alloc]
                     initWithAttributedString:cell.ratingLabel.attributedText];
             [attStr addAttribute:NSForegroundColorAttributeName
-                           value:[UIColor blackColor]
+                           value:[UIColor labelColor]
                            range:NSMakeRange(2, [attStr length] - 2)];
             cell.ratingLabel.attributedText = attStr;
             if ([game.nameColor isEqual:UIColorFromRGB(0)]) {
@@ -1418,7 +1397,7 @@ CGFloat bottomOffset = 0;
                     len--;
                 }
                 [attStr addAttribute:NSForegroundColorAttributeName
-                               value:[UIColor blackColor]
+                               value:[UIColor labelColor]
                                range:NSMakeRange(0, len)];
                 cell.textLabel.attributedText = attStr;
             }
@@ -1426,7 +1405,7 @@ CGFloat bottomOffset = 0;
             if (@available(iOS 13.0, *)) {
                 cell.backgroundColor = [UIColor systemBackgroundColor];
             } else {
-                cell.backgroundColor = [UIColor whiteColor];
+                cell.backgroundColor = [UIColor systemBackgroundColor];
             }
         }
     }
@@ -1522,7 +1501,7 @@ CGFloat bottomOffset = 0;
                        range:NSMakeRange(0, 1)];
         if ([koth king]) {
             [tmpStr addAttribute:NSForegroundColorAttributeName
-                           value:[UIColor blackColor]
+                           value:[UIColor labelColor]
                            range:NSMakeRange(1, [tmpStr length] - 1)];
             NSTextAttachment *textAttachment = [[NSTextAttachment alloc] init];
             textAttachment.image = [UIImage imageNamed:@"kothcrown.gif"];
@@ -1568,15 +1547,12 @@ CGFloat bottomOffset = 0;
         [cell setUserInteractionEnabled:YES];
         [cell setAccessoryType:UITableViewCellAccessoryDisclosureIndicator];
         if ([koth king]) {
-            cell.backgroundColor = [UIColor colorWithRed:222.0 / 256
-                                                   green:236.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            cell.backgroundColor = [PenteColors rowHighlight];
         } else {
             if (@available(iOS 13.0, *)) {
                 cell.backgroundColor = [UIColor systemBackgroundColor];
             } else {
-                cell.backgroundColor = [UIColor whiteColor];
+                cell.backgroundColor = [UIColor systemBackgroundColor];
             }
         }
     }
@@ -1588,6 +1564,9 @@ CGFloat bottomOffset = 0;
                                                   size:14.f]];
     [cell.detailTextLabel setTextColor:[UIColor grayColor]];
     //    [cell.detailTextLabel setAlpha:0.7];
+    // V1: let the row colour show through (no white gutter behind the image).
+    cell.contentView.backgroundColor = [UIColor clearColor];
+    cell.imageView.backgroundColor = [UIColor clearColor];
     return cell;
 }
 
@@ -1745,8 +1724,6 @@ CGFloat bottomOffset = 0;
                                      18)];
         headerLabel.backgroundColor = [UIColor clearColor];
         headerLabel.textColor = [UIColor whiteColor];
-        headerLabel.shadowColor = [UIColor darkGrayColor];
-        headerLabel.shadowOffset = CGSizeMake(0, 1);
         headerLabel.font = [UIFont systemFontOfSize:15.0f];
         headerLabel.text = [self tableView:tableView
                    titleForHeaderInSection:section];
@@ -1758,8 +1735,6 @@ CGFloat bottomOffset = 0;
             CGPointMake(tableView.bounds.size.width - 20, 11);
         collapsedLabel.backgroundColor = [UIColor clearColor];
         collapsedLabel.textColor = [UIColor whiteColor];
-        collapsedLabel.shadowColor = [UIColor darkGrayColor];
-        collapsedLabel.shadowOffset = CGSizeMake(0, 1);
         //    collapsedLabel.font = [UIFont boldSystemFontOfSize:18];
         [collapsedLabel setFont:[UIFont fontWithName:@"CourierNewPS-BoldMT"
                                                 size:17.0f]];
@@ -1855,24 +1830,12 @@ CGFloat bottomOffset = 0;
             break;
         }
     }
-    if ((section == MESSAGESSECTION) && (unread)) {
-        [sectionHeaderView setBackgroundColor:[UIColor colorWithRed:1.0f
-                                                              green:0.5f
-                                                               blue:0
-                                                              alpha:1.0]];
-    } else if ((section == INVITATIONSSECTION) &&
-               ([[self.player invitations] count] > 0)) {
-        [sectionHeaderView setBackgroundColor:[UIColor colorWithRed:1.0f
-                                                              green:0.5f
-                                                               blue:0
-                                                              alpha:1.0]];
-    } else if ((section == ACTIVEGAMESSECTION) &&
-               ([[self.player activeGames] count] > 0)) {
-        [sectionHeaderView setBackgroundColor:[UIColor colorWithRed:1.0f
-                                                              green:0.5f
-                                                               blue:0
-                                                              alpha:1.0]];
-    } else if ((section == KOTHSECTION) && king) {
+    BOOL attention =
+        ((section == MESSAGESSECTION) && unread) ||
+        ((section == INVITATIONSSECTION) && ([[self.player invitations] count] > 0)) ||
+        ((section == ACTIVEGAMESSECTION) && ([[self.player activeGames] count] > 0)) ||
+        ((section == KOTHSECTION) && king);
+    if (attention) {
         [sectionHeaderView setBackgroundColor:[UIColor colorWithRed:1.0f
                                                               green:0.5f
                                                                blue:0
@@ -1883,6 +1846,14 @@ CGFloat bottomOffset = 0;
                                                                blue:(29.0 / 255)
                                                               alpha:1.0]];
     }
+    // V5: white on #FF8000 is about 2.9:1, so orange headers get near-black
+    // text (about 7:1). The racing-green headers keep white. No text shadow.
+    UIColor *headerTextColor =
+        attention ? [UIColor colorWithWhite:0.1 alpha:1.0] : [UIColor whiteColor];
+    headerLabel.textColor = headerTextColor;
+    collapsedLabel.textColor = headerTextColor;
+    headerLabel.shadowColor = nil;
+    collapsedLabel.shadowColor = nil;
 
     return sectionHeaderView;
 }
@@ -2899,14 +2870,8 @@ array, and add a new row to the table view
     cancelButton = [UIButton buttonWithType:UIButtonTypeCustom];
     cancelButton.backgroundColor = [UIColor clearColor];
     cancelButton.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-    [cancelButton setTitleColor:[UIColor blackColor]
+    [cancelButton setTitleColor:[UIColor labelColor]
                        forState:UIControlStateNormal];
-    if (@available(iOS 13.0, *)) {
-        if ([cell.backgroundColor isEqual:[UIColor systemBackgroundColor]]) {
-            [cancelButton setTitleColor:[UIColor labelColor]
-                               forState:UIControlStateNormal];
-        }
-    }
     [cancelButton setTitle:NSLocalizedString(@"cancel", nil)
                   forState:UIControlStateNormal];
     [cancelButton addTarget:self
@@ -3247,14 +3212,8 @@ array, and add a new row to the table view
     cancelButton = [UIButton buttonWithType:UIButtonTypeCustom];
     cancelButton.backgroundColor = [UIColor clearColor];
     cancelButton.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-    [cancelButton setTitleColor:[UIColor blackColor]
+    [cancelButton setTitleColor:[UIColor labelColor]
                        forState:UIControlStateNormal];
-    if (@available(iOS 13.0, *)) {
-        if ([cell.backgroundColor isEqual:[UIColor systemBackgroundColor]]) {
-            [cancelButton setTitleColor:[UIColor labelColor]
-                               forState:UIControlStateNormal];
-        }
-    }
     [cancelButton setTitle:NSLocalizedString(@"cancel", nil)
                   forState:UIControlStateNormal];
     [cancelButton addTarget:self
