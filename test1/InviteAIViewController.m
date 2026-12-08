@@ -386,7 +386,9 @@ array, and add a new row to the table view
 
         if (error && ![PenteErrors isHTTPStatusError:error response:response]) {
             // X4: no Retry here: after a timeout the invitation may already exist.
-            [PenteAlert showWithTitle:NSLocalizedString(@"Invitation not sent", nil)
+            [PenteAlert showWithTitle:[PenteErrors wasCertainlyNotSent:error]
+                                          ? NSLocalizedString(@"Invitation not sent", nil)
+                                          : NSLocalizedString(@"Invitation not confirmed", nil)
                               message:[PenteErrors wasCertainlyNotSent:error]
                                           ? [PenteErrors messageFor:error]
                                           : NSLocalizedString(@"pente.org did not answer in time. "

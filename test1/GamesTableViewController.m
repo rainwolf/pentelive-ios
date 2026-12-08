@@ -3782,6 +3782,10 @@ array, and add a new row to the table view
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
             if (error) {
+                // A failed refresh ends the X22/accept follow-ups: a later,
+                // unrelated refresh must not navigate on their behalf.
+                strongSelf.notificationGameIDAfterRefresh = nil;
+                strongSelf.openAcceptedGameAfterRefresh = NO;
                 if (error.code == DashboardErrorCodeInvalidCredentials) {
                     strongSelf.tableView.layer.borderWidth = 0.0;
                     [strongSelf performSelector:@selector(scrollViewDidScroll:)
@@ -4280,11 +4284,18 @@ array, and add a new row to the table view
         }
     }
     [navController setReceivedNotification:nil];
-    if (gameIDToRecheck) {
-        [self openBoardForGameID:gameIDToRecheck];
-    }
-    if (openAcceptedAfterRefresh) {
-        [self openAcceptedGame];
+    if (self.navigationController.topViewController == self) {
+        if (gameIDToRecheck) {
+            [self openBoardForGameID:gameIDToRecheck];
+        }
+        if (openAcceptedAfterRefresh) {
+            [self openAcceptedGame];
+        }
+    } else if (gameIDToRecheck || openAcceptedAfterRefresh) {
+        // Home is not on screen (the user moved on): drop the follow-ups
+        // rather than pull them out of where they are.
+        self.notificationGameIDAfterRefresh = nil;
+        self.openAcceptedGameAfterRefresh = NO;
     }
     [[UNUserNotificationCenter currentNotificationCenter]
         removeAllPendingNotificationRequests];
