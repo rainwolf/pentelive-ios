@@ -91,18 +91,15 @@
     //    request.testDevices = [NSArray arrayWithObjects:kGADSimulatorID, nil];
     //    [bannerView loadRequest:request];
 
-    if (@available(iOS 13.0, *)) {
-        UINavigationBarAppearance *appearance =
-            [[UINavigationBarAppearance alloc] init];
-        [appearance configureWithOpaqueBackground];
-        [appearance setBackgroundColor:[UIColor grayColor]];
-        [self.navigationBar setStandardAppearance:appearance];
-        [self.navigationBar
-            setScrollEdgeAppearance:self.navigationBar.standardAppearance];
-    } else {
-        // Fallback on earlier versions
-        self.navigationBar.tintColor = [UIColor grayColor];
-    }
+    // V4: system bar appearance (Liquid Glass on iOS 26), brand through tint.
+    // Stays non-translucent: the board screens lay out by frame math that
+    // assumes content starts below the bar.
+    UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
+    [appearance configureWithDefaultBackground];
+    [self.navigationBar setStandardAppearance:appearance];
+    [self.navigationBar setCompactAppearance:appearance];
+    [self.navigationBar setScrollEdgeAppearance:appearance];
+    self.navigationBar.tintColor = [PenteColors brandGreen];
     [self.navigationBar setTranslucent:NO];
 }
 

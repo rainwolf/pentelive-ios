@@ -3,6 +3,13 @@ import UIKit
 /// Dark-mode-aware colours (visual-ideas.md section 2.1): V1 row highlights,
 /// V12 readable donor name colours, V4 brand tint.
 @objc final class PenteColors: NSObject {
+    /// V4 brand tint (visual-ideas.md 2.1 brand.green).
+    @objc static let brandGreen = UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0x81 / 255.0, green: 0xC7 / 255.0, blue: 0x84 / 255.0, alpha: 1)
+            : UIColor(red: 0x2E / 255.0, green: 0x7D / 255.0, blue: 0x32 / 255.0, alpha: 1)
+    }
+
     /// Unread message and KotH rows: the old mint in light mode, dark green in dark mode.
     @objc static let rowHighlight = UIColor { traits in
         traits.userInterfaceStyle == .dark

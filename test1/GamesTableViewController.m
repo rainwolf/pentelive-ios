@@ -4351,11 +4351,13 @@ array, and add a new row to the table view
     UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.backgroundColor = [UIColor clearColor];
     //    button.titleLabel.font = [UIFont boldSystemFontOfSize:17];
-    [button setImage:[UIImage imageNamed:@"newmessage.png"]
+    [button setImage:[[UIImage imageNamed:@"newmessage.png"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
     [button setTitle:NSLocalizedString(@" new message", nil)
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     [button addTarget:self
                   action:@selector(toComposer)
         forControlEvents:UIControlEventTouchUpInside];
@@ -4365,11 +4367,13 @@ array, and add a new row to the table view
     [buttonsArray addObject:button];
     button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.backgroundColor = [UIColor clearColor];
-    [button setImage:[UIImage imageNamed:@"showstats.png"]
+    [button setImage:[[UIImage imageNamed:@"showstats.png"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
     [button setTitle:NSLocalizedString(@" my ratings", nil)
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     [button addTarget:self
                   action:@selector(showStats)
         forControlEvents:UIControlEventTouchUpInside];
@@ -4381,11 +4385,13 @@ array, and add a new row to the table view
     [buttonsArray addObject:button];
     button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.backgroundColor = [UIColor clearColor];
-    [button setImage:[UIImage imageNamed:@"onlineUsers.png"]
+    [button setImage:[[UIImage imageNamed:@"onlineUsers.png"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
     [button setTitle:NSLocalizedString(@" online players", nil)
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     [button addTarget:self
                   action:@selector(showOnlinePlayers)
         forControlEvents:UIControlEventTouchUpInside];
@@ -4410,11 +4416,13 @@ array, and add a new row to the table view
     [buttonsArray addObject:button];
     button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.backgroundColor = [UIColor clearColor];
-    [button setImage:[UIImage imageNamed:@"footprint"]
+    [button setImage:[[UIImage imageNamed:@"footprint"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
     [button setTitle:NSLocalizedString(@" social", nil)
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     [button addTarget:self
                   action:@selector(toSocial)
         forControlEvents:UIControlEventTouchUpInside];
@@ -4612,9 +4620,11 @@ array, and add a new row to the table view
     button.backgroundColor = [UIColor clearColor];
     [button setTitle:NSLocalizedString(@" server AI", nil)
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
-    [button setImage:[UIImage imageNamed:@"server.png"]
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
+    [button setImage:[[UIImage imageNamed:@"server.png"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
     [button addTarget:self
                   action:@selector(toAIInvitations)
         forControlEvents:UIControlEventTouchUpInside];
@@ -4626,10 +4636,12 @@ array, and add a new row to the table view
     button.backgroundColor = [UIColor clearColor];
     [button setTitle:NSLocalizedString(@" onboard AI", nil)
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     button.backgroundColor = [UIColor clearColor];
-    [button setImage:[UIImage imageNamed:@"computer.png"]
+    [button setImage:[[UIImage imageNamed:@"computer.png"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
     [button addTarget:self
                   action:@selector(toMMAI)
         forControlEvents:UIControlEventTouchUpInside];
@@ -4642,10 +4654,12 @@ array, and add a new row to the table view
     button.backgroundColor = [UIColor clearColor];
     [button setTitle:NSLocalizedString(@" humans", nil)
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     button.backgroundColor = [UIColor clearColor];
-    [button setImage:[UIImage imageNamed:@"person.png"]
+    [button setImage:[[UIImage imageNamed:@"person.png"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
     [button addTarget:self
                   action:@selector(toRegularInvitations)
         forControlEvents:UIControlEventTouchUpInside];
@@ -4657,9 +4671,11 @@ array, and add a new row to the table view
     button = [UIButton buttonWithType:UIButtonTypeCustom];
     [button setTitle:NSLocalizedString(@" database", nil)
             forState:UIControlStateNormal];
-    [button setImage:[UIImage imageNamed:@"database.png"]
+    [button setImage:[[UIImage imageNamed:@"database.png"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     button.backgroundColor = [UIColor clearColor];
     //    if (player && ![self.player subscriber]) {
     //        [button setAlpha:0.5f];
@@ -4678,9 +4694,11 @@ array, and add a new row to the table view
     button = [UIButton buttonWithType:UIButtonTypeCustom];
     [button setTitle:NSLocalizedString(@" Live Games", nil)
             forState:UIControlStateNormal];
-    [button setImage:[UIImage imageNamed:@"lightning"]
+    [button setImage:[[UIImage imageNamed:@"lightning"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     button.backgroundColor = [UIColor clearColor];
     //    if (player && ![self.player subscriber]) {
     //        [button setAlpha:0.5f];

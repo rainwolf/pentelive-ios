@@ -272,7 +272,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
     self.renjuPassButton2.frame = rect;
     [self.renjuPassButton2 setTitle:NSLocalizedString(@"PASS", nil)
                            forState:UIControlStateNormal];
-    [self.renjuPassButton2 setTitleColor:[UIColor blueColor]
+    [self.renjuPassButton2 setTitleColor:[UIColor systemBlueColor]
                                 forState:UIControlStateNormal];
     [self.renjuPassButton2 addTarget:self
                               action:@selector(renjuPassTapped:)
@@ -285,7 +285,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
     self.renjuDrawButton.frame = rect;
     [self.renjuDrawButton setTitle:NSLocalizedString(@"DRAW?", nil)
                           forState:UIControlStateNormal];
-    [self.renjuDrawButton setTitleColor:[UIColor blueColor]
+    [self.renjuDrawButton setTitleColor:[UIColor systemBlueColor]
                                forState:UIControlStateNormal];
     [self.renjuDrawButton addTarget:self
                              action:@selector(toggleDrawOffer:)
@@ -302,15 +302,19 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                                  self.view.bounds.size.width - 4,
                                  submitButton.frame.origin.y - 3)];
     [playerStats setNavigationDelegate:self];
-    [playerStats setAlpha:0.90];
-    [playerStats setBackgroundColor:[UIColor colorWithRed:0.98f
-                                                    green:0.98f
-                                                     blue:0.98f
-                                                    alpha:0.95]];
+    // V2: transparent web view over a system background (HEADERSTRING sets
+    // color-scheme, so WebKit draws dark-mode text itself).
+    [playerStats setOpaque:NO];
+    [playerStats setBackgroundColor:[UIColor clearColor]];
+    playerStats.scrollView.backgroundColor = [UIColor clearColor];
+    self.view.backgroundColor = [UIColor systemBackgroundColor];
+    self.whiteCapturesCountLabel.textColor = [UIColor labelColor];
+    self.blackCapturesCountLabel.textColor = [UIColor labelColor];
+    self.dPenteChoiceLabel.textColor = [UIColor labelColor];
     playerStats.clipsToBounds = YES;
     playerStats.layer.cornerRadius = 1.0f;
     playerStats.layer.borderWidth = 1.0f;
-    playerStats.layer.borderColor = [[UIColor grayColor] CGColor];
+    playerStats.layer.borderColor = [[UIColor separatorColor] resolvedColorWithTraitCollection:self.traitCollection].CGColor;
     //    receivedMessageView.contentInset = UIEdgeInsetsMake(7.0,7.0,0,0.0);
     [playerStats setUserInteractionEnabled:YES];
     [playerStats.scrollView setScrollEnabled:NO];

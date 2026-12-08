@@ -111,7 +111,7 @@
     if ([playr color] != 0 || [[[rooms objectAtIndex:indexPath.section] name]
                                   isEqualToString:@"Mobile"]) {
         [tmpStr addAttribute:NSForegroundColorAttributeName
-                       value:UIColorFromRGB([playr color])
+                       value:[PenteColors readableNameColor:UIColorFromRGB([playr color])]
                        range:NSMakeRange(0, [[playr name] length])];
     }
     [tmpStr addAttribute:NSFontAttributeName
@@ -138,14 +138,14 @@
                                                     @"Total games: %@", nil),
                                                 [playr numberOfGames]]];
         [tmpStr addAttribute:NSForegroundColorAttributeName
-                       value:[UIColor blackColor]
+                       value:[UIColor labelColor]
                        range:NSMakeRange(0, [tmpStr length])];
         cell.detailTextLabel.attributedText = tmpStr;
         tmpStr = [[NSMutableAttributedString alloc]
             initWithAttributedString:((PlayerCell *)cell)
                                          .ratingLabel.attributedText];
         [tmpStr addAttribute:NSForegroundColorAttributeName
-                       value:[UIColor blackColor]
+                       value:[UIColor labelColor]
                        range:NSMakeRange(1, [tmpStr length] - 1)];
         cell.ratingLabel.attributedText = tmpStr;
     } else {
@@ -163,10 +163,7 @@
     }
     if ([[[rooms objectAtIndex:indexPath.section] name]
             isEqualToString:@"Mobile"]) {
-        cell.backgroundColor = [UIColor colorWithRed:222.0 / 256
-                                               green:236.0 / 256
-                                                blue:222.0 / 256
-                                               alpha:1];
+        cell.backgroundColor = [PenteColors rowHighlight];
     } else {
         if (@available(iOS 13.0, *)) {
             cell.backgroundColor = [UIColor systemBackgroundColor];

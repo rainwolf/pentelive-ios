@@ -85,11 +85,11 @@
                        value:[UIFont fontWithName:@"HelveticaNeue-Bold" size:16]
                        range:NSMakeRange(0, [txtStr length])];
         [txtStr addAttribute:NSForegroundColorAttributeName
-                       value:UIColorFromRGB(color)
+                       value:[PenteColors readableNameColor:UIColorFromRGB(color)]
                        range:NSMakeRange(0, [txtStr length])];
     } else if (dark) {
         [txtStr addAttribute:NSForegroundColorAttributeName
-                       value:[UIColor blackColor]
+                       value:[UIColor labelColor]
                        range:NSMakeRange(0, [txtStr length])];
     }
     [txtStr appendAttributedString:[[NSMutableAttributedString alloc]
@@ -160,7 +160,7 @@
             if (UITraitCollection.currentTraitCollection.userInterfaceStyle ==
                 UIUserInterfaceStyleDark) {
                 [txtStr addAttribute:NSForegroundColorAttributeName
-                               value:[UIColor blackColor]
+                               value:[UIColor labelColor]
                                range:NSMakeRange(2, [txtStr length] - 2)];
             }
         }
@@ -357,12 +357,9 @@ CGFloat bottomOffst = 0;
                                                 [playr lastGame]]];
         [cell setSelectionStyle:UITableViewCellSelectionStyleNone];
         if ([playr canBeChallenged]) {
-            cell.backgroundColor = [UIColor colorWithRed:222.0 / 256
-                                                   green:236.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            cell.backgroundColor = [PenteColors rowHighlight];
             [detailStr addAttribute:NSForegroundColorAttributeName
-                              value:[UIColor blackColor]
+                              value:[UIColor labelColor]
                               range:NSMakeRange(0, [detailStr length])];
         } else {
             if (@available(iOS 13.0, *)) {

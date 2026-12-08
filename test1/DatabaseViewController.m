@@ -163,7 +163,7 @@
     aiButton = [UIButton buttonWithType:UIButtonTypeCustom];
     aiButton.backgroundColor = [UIColor clearColor];
     aiButton.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-    [aiButton setTitleColor:[UIColor blueColor] forState:UIControlStateNormal];
+    [aiButton setTitleColor:[UIColor systemBlueColor] forState:UIControlStateNormal];
     //    [aiButton setTitle:NSLocalizedString(@"  search  ",nil)
     //    forState:UIControlStateNormal];
     [aiButton setImage:[UIImage imageNamed:@"computer"]
@@ -176,15 +176,18 @@
     playerStatsBaseString = @"";
     // Keeps only the move notation; its frame is set in layoutBoardAndStrip.
     playerStats = [[WKWebView alloc] initWithFrame:CGRectZero];
-    [playerStats setAlpha:0.90];
-    [playerStats setBackgroundColor:[UIColor colorWithRed:0.98f
-                                                    green:0.98f
-                                                     blue:0.98f
-                                                    alpha:0.95]];
+    // V2: transparent web view over a system background (HEADERSTRING sets
+    // color-scheme, so WebKit draws dark-mode text itself).
+    [playerStats setOpaque:NO];
+    [playerStats setBackgroundColor:[UIColor clearColor]];
+    playerStats.scrollView.backgroundColor = [UIColor clearColor];
+    self.view.backgroundColor = [UIColor systemBackgroundColor];
+    self.whiteCapturesCountLabel.textColor = [UIColor labelColor];
+    self.blackCapturesCountLabel.textColor = [UIColor labelColor];
     playerStats.clipsToBounds = YES;
     playerStats.layer.cornerRadius = 1.0f;
     playerStats.layer.borderWidth = 1.0f;
-    playerStats.layer.borderColor = [[UIColor grayColor] CGColor];
+    playerStats.layer.borderColor = [[UIColor separatorColor] resolvedColorWithTraitCollection:self.traitCollection].CGColor;
     //    receivedMessageView.contentInset = UIEdgeInsetsMake(7.0,7.0,0,0.0);
     [playerStats setUserInteractionEnabled:YES];
     //    [playerStats.scrollView setScrollEnabled:NO];

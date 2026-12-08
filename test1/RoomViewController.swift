@@ -325,7 +325,7 @@ class PlayerTableCell: UITableViewCell {
         let mark = UILabel()
         mark.text = NSLocalizedString("Requested", comment: "arena lobby: you have a pending join request at this table")
         mark.font = UIFont.boldSystemFont(ofSize: 13)
-        mark.textColor = .black
+        mark.textColor = .label
         mark.sizeToFit()
         return mark
     }

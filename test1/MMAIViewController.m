@@ -129,7 +129,7 @@
     UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.backgroundColor = [UIColor clearColor];
     button.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-    [button setTitleColor:[UIColor blueColor] forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor systemBlueColor] forState:UIControlStateNormal];
     [button setTitle:NSLocalizedString(@"  start game  ", nil)
             forState:UIControlStateNormal];
     [button addTarget:self
@@ -162,15 +162,18 @@
         initWithFrame:CGRectMake(2, blackStoneCaptures.frame.origin.y + 3,
                                  self.view.bounds.size.width - 4,
                                  blackStoneCaptures.frame.origin.y - 3)];
-    [playerStats setAlpha:0.90];
-    [playerStats setBackgroundColor:[UIColor colorWithRed:0.98f
-                                                    green:0.98f
-                                                     blue:0.98f
-                                                    alpha:0.95]];
+    // V2: transparent web view over a system background (HEADERSTRING sets
+    // color-scheme, so WebKit draws dark-mode text itself).
+    [playerStats setOpaque:NO];
+    [playerStats setBackgroundColor:[UIColor clearColor]];
+    playerStats.scrollView.backgroundColor = [UIColor clearColor];
+    self.view.backgroundColor = [UIColor systemBackgroundColor];
+    self.whiteCapturesCountLabel.textColor = [UIColor labelColor];
+    self.blackCapturesCountLabel.textColor = [UIColor labelColor];
     playerStats.clipsToBounds = YES;
     playerStats.layer.cornerRadius = 1.0f;
     playerStats.layer.borderWidth = 1.0f;
-    playerStats.layer.borderColor = [[UIColor grayColor] CGColor];
+    playerStats.layer.borderColor = [[UIColor separatorColor] resolvedColorWithTraitCollection:self.traitCollection].CGColor;
     //    receivedMessageView.contentInset = UIEdgeInsetsMake(7.0,7.0,0,0.0);
     [playerStats setUserInteractionEnabled:YES];
     //    [playerStats.scrollView setScrollEnabled:NO];

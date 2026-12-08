@@ -29,7 +29,7 @@ typedef NS_ENUM(NSInteger, PentePopoverState) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = [UIColor whiteColor];
+    self.view.backgroundColor = [UIColor systemBackgroundColor];
     [self.view addSubview:self.container];
 }
 
@@ -121,7 +121,6 @@ typedef NS_ENUM(NSInteger, PentePopoverState) {
     host.container = container;
     host.owner = popover;
     host.modalPresentationStyle = UIModalPresentationPopover;
-    host.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
     host.preferredContentSize =
         CGSizeMake(container.bounds.size.width + 2 * kPentePopoverPadding,
                    container.bounds.size.height + 2 * kPentePopoverPadding);
@@ -134,7 +133,7 @@ typedef NS_ENUM(NSInteger, PentePopoverState) {
     // Up or down only, as the old pod: a sideways arrow eats into the width.
     presentation.permittedArrowDirections =
         UIPopoverArrowDirectionUp | UIPopoverArrowDirectionDown;
-    presentation.backgroundColor = [UIColor whiteColor];
+    presentation.backgroundColor = [UIColor systemBackgroundColor];
     presentation.delegate = popover;
 
     [presenter presentViewController:host animated:YES completion:nil];
@@ -176,10 +175,7 @@ typedef NS_ENUM(NSInteger, PentePopoverState) {
         titleLabel.backgroundColor = [UIColor clearColor];
         titleLabel.font = [UIFont fontWithName:@"HelveticaNeue-Bold" size:16];
         titleLabel.textAlignment = NSTextAlignmentCenter;
-        titleLabel.textColor = [UIColor colorWithRed:0.329
-                                               green:0.341
-                                                blue:0.353
-                                               alpha:1];
+        titleLabel.textColor = [UIColor secondaryLabelColor];
         titleLabel.text = title;
         [titleLabel sizeToFit];
         if (titleLabel.bounds.size.width > maxWidth) {
