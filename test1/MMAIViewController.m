@@ -26,6 +26,7 @@
 #import "PenteGame.h"
 #import "penteLive-Swift.h"
 #import "PenteBanner.h"
+#import "PenteAlert.h"
 #import <QuartzCore/QuartzCore.h>
 
 // GADBannerView *bannerView_;
@@ -35,6 +36,7 @@
     int finalMove, whiteCaptures, blackCaptures, lastMove;
     char coordinateLetters[19];
     BOOL aiThinking;
+    BOOL humanMoved;
     // Canonical variant-aware Swift referee (bridged via penteLive-Swift.h).
     // Its ruleset is fixed at init, so it is (re)created whenever the chosen
     // variant changes; `currentVariant` tracks what `penteGame` was built for.
@@ -257,7 +259,28 @@
     //    UIInterfaceOrientationLandscapeRight | UIInterfaceOrientationPortrait;
 }
 
+// X7: restarting throws the onboard AI game away, so ask once the player has
+// placed a stone in this game.
 - (void)startGame:(id)sender {
+    if (aiPlayer == nil || !humanMoved) {
+        [self startNewGame:sender];
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [PenteAlert showWithTitle:NSLocalizedString(@"Restart this game?", nil)
+                       message:NSLocalizedString(@"The current game against the AI will be lost.", nil)
+             cancelButtonTitle:NSLocalizedString(@"Keep playing", nil)
+             otherButtonTitles:@[ NSLocalizedString(@"Restart", nil) ]
+        destructiveButtonIndex:1
+                       handler:^(NSInteger buttonIndex) {
+                           if (buttonIndex == 1) {
+                               [weakSelf startNewGame:sender];
+                           }
+                       }];
+}
+
+- (void)startNewGame:(id)sender {
+    humanMoved = NO;
     aiThinking = NO;
     [((UIButton *)sender) setTitle:NSLocalizedString(@"restart game", nil)
                           forState:UIControlStateNormal];
@@ -394,6 +417,7 @@
             finalMove = 19 * i + j;
 
             [aiPlayer addMove:finalMove];
+            humanMoved = YES; // X7
             [self replayGame:[[aiPlayer moves] count]];
             // Launch the AI only when the game is still live AND the next move
             // belongs to the AI. For multi-stone turns (Connect6) the human's

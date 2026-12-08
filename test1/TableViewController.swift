@@ -525,8 +525,7 @@ class TableViewController: UIViewController, UITextFieldDelegate, UIGestureRecog
             }
             alertController.addAction(cancelAction)
             let resignAction = UIAlertAction(title: NSLocalizedString("resign game", comment: ""), style: .destructive) { _ in
-                let event = ["dsgResignTableEvent": ["player": self.me, "table": self.table.table, "time": 0] as [String: Any]]
-                self.socket.sendEvent(eventDictionary: event)
+                self.confirmResign()
             }
             alertController.addAction(resignAction)
             let dismissAction = UIAlertAction(title: NSLocalizedString("dismiss", comment: ""), style: .cancel) { _ in
@@ -539,6 +538,23 @@ class TableViewController: UIViewController, UITextFieldDelegate, UIGestureRecog
             present(alertController, animated: true)
 //            print("kitten")
         }
+    }
+
+    /// X7: resigning is final, so ask once more. The server decides the result;
+    /// this only sends the same dsgResignTableEvent after a second tap.
+    func confirmResign() {
+        let opponent = table.seats.values.map(\.name).first { $0 != me }
+        let title = opponent.map { String(format: NSLocalizedString("Resign vs %@?", comment: ""), $0) }
+            ?? NSLocalizedString("Resign this game?", comment: "")
+        let alert = UIAlertController(title: title,
+                                      message: NSLocalizedString("This counts as a loss.", comment: ""),
+                                      preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: NSLocalizedString("Keep playing", comment: ""), style: .cancel))
+        alert.addAction(UIAlertAction(title: NSLocalizedString("Resign", comment: ""), style: .destructive) { _ in
+            let event = ["dsgResignTableEvent": ["player": self.me, "table": self.table.table, "time": 0] as [String: Any]]
+            self.socket.sendEvent(eventDictionary: event)
+        })
+        present(alert, animated: true)
     }
 
     @objc func showPlayersOptions() {
