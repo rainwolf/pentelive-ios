@@ -106,14 +106,12 @@
               error:nil];
     [[AVAudioSession sharedInstance] setActive:YES error:nil];
 
-    // Unit-test host: no permission prompt, no APNs registration.
+    // Unit-test host: no APNs registration. The permission prompt is no longer
+    // shown at launch: NotificationPermission asks in context, after the first
+    // invite sent or accepted or the first move submitted (X1). Registering for
+    // the APNs token needs no permission; users who already answered keep their
+    // choice.
     if (![AppDelegate isRunningUnitTests]) {
-        [[UNUserNotificationCenter currentNotificationCenter]
-            requestAuthorizationWithOptions:(UNAuthorizationOptionSound |
-                                             UNAuthorizationOptionAlert |
-                                             UNAuthorizationOptionBadge)
-                          completionHandler:^(BOOL granted, NSError *error){
-                          }];
         [application registerForRemoteNotifications];
     }
 

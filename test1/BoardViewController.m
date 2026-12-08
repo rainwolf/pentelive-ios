@@ -2339,6 +2339,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
              }
              strongSelf.drawArmed = NO; // consumed by this submitted move
              [strongSelf updateRenjuTbButtons];
+             [NotificationPermission askInContext];
              [strongSelf cleanUp];
          }];
 }

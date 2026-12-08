@@ -45,6 +45,9 @@
 // successful dashboard load.
 @property(nonatomic) BOOL signInAlertShowing;
 @property(nonatomic) BOOL signInAlertMuted;
+// X22: a tapped game that was not on the dashboard; looked up once more after
+// one refresh, then given up with a banner.
+@property(nonatomic, copy, nullable) NSString *notificationGameIDAfterRefresh;
 @end
 
 @implementation GamesTableViewController
@@ -238,6 +241,39 @@ CGFloat bottomOffset = 0;
     //    [self performSelector:@selector(scrollViewDidScroll:) withObject:
     //    self.tableView afterDelay:.05f];
     [super viewDidAppear:animated];
+    if (((PenteNavigationViewController *)self.navigationController).loggedIn) {
+        __weak typeof(self) weakSelf = self;
+        [NotificationPermission checkDeniedBanner:^(BOOL show) {
+            __strong typeof(weakSelf) s = weakSelf;
+            if (!show || !s || !s.navigationController) return;
+            [PenteBanner
+                showNotificationInViewController:s.navigationController
+                                           title:NSLocalizedString(@"Notifications are off", nil)
+                                        subtitle:NSLocalizedString(@"Turn them on to hear when "
+                                                                   @"it's your move.",
+                                                                   nil)
+                                           image:nil
+                                            type:PenteBannerTypeWarning
+                                        duration:8.0
+                                        callback:^{
+                                            [PenteBanner dismissActiveNotification];
+                                        }
+                                     buttonTitle:NSLocalizedString(@"Settings", nil)
+                                  buttonCallback:^{
+                                      [PenteBanner dismissActiveNotification];
+                                      NSString *target = UIApplicationOpenSettingsURLString;
+                                      if (@available(iOS 15.4, *)) {
+                                          target = UIApplicationOpenNotificationSettingsURLString;
+                                      }
+                                      [[UIApplication sharedApplication]
+                                                    openURL:[NSURL URLWithString:target]
+                                                    options:@{}
+                                          completionHandler:nil];
+                                  }
+                                      atPosition:PenteBannerPositionBottom
+                            canBeDismissedByUser:YES];
+        }];
+    }
 //    [self performSelector:@selector(toLive) withObject:NULL afterDelay:.5f];
 }
 
@@ -3738,8 +3774,65 @@ array, and add a new row to the table view
                            withObject:nil];
 }
 
+- (void)openBoardForGame:(Game *)game active:(BOOL)active {
+    [self performSegueWithIdentifier:@"gameTap" sender:self];
+    [boardController setGame:game];
+    [boardController setActiveGame:active];
+    [boardController replayGame];
+    [[boardController boardTapRecognizer] setEnabled:YES];
+}
+
+/// The dashboard Game for gid (fully filled by the dashboard), or nil.
+- (Game *)dashboardGameForID:(NSString *)gid isActive:(BOOL *)isActive {
+    for (Game *game in [self.player activeGames]) {
+        if ([[game gameID] isEqualToString:gid]) {
+            *isActive = YES;
+            return game;
+        }
+    }
+    for (Game *game in [self.player nonActiveGames]) {
+        if ([[game gameID] isEqualToString:gid]) {
+            *isActive = NO;
+            return game;
+        }
+    }
+    return nil;
+}
+
+/// X22: a notification tap opens its game. Your-turn games open playable;
+/// opponent's-turn games open read-only. A game not on the dashboard is never
+/// opened from its bare ID (BoardViewController needs dashboard fields such as
+/// remainingTime and setID): the dashboard is refreshed once, the game opens if
+/// it now appears, otherwise home stays and a banner explains.
+- (void)openBoardForGameID:(NSString *)gid {
+    BOOL active = NO;
+    Game *game = [self dashboardGameForID:gid isActive:&active];
+    if (game) {
+        self.notificationGameIDAfterRefresh = nil;
+        [self openBoardForGame:game active:active];
+        return;
+    }
+    if (![self.notificationGameIDAfterRefresh isEqualToString:gid]) {
+        self.notificationGameIDAfterRefresh = gid; // look again after one refresh
+        [self refreshDashboard];
+        return;
+    }
+    self.notificationGameIDAfterRefresh = nil; // already refreshed once: stop
+    [PenteBanner showNotificationInViewController:self.navigationController
+                                            title:NSLocalizedString(@"Game not in your list", nil)
+                                         subtitle:NSLocalizedString(@"It may have finished. Finished games "
+                                                                    @"are on pente.org.",
+                                                                    nil)
+                                             type:PenteBannerTypeMessage
+                                         duration:PenteBannerDurationAutomatic
+                             canBeDismissedByUser:YES];
+}
+
 - (void)parseMessages {
 
+    // F3: snapshot before the arms below; openBoardForGameID: may set the
+    // property in this same pass, and that must not trigger the follow-up now.
+    NSString *gameIDToRecheck = self.notificationGameIDAfterRefresh;
     PenteNavigationViewController *navController =
         (PenteNavigationViewController *)self.navigationController;
     if (navController.receivedNotification) {
@@ -3747,23 +3840,9 @@ array, and add a new row to the table view
 
         Game *notificationGame;
         if ([[navController receivedNotification] objectForKey:@"gameID"]) {
-            Game *notificationGame;
-            for (notificationGame in [self.player activeGames]) {
-                if ([[notificationGame gameID]
-                        isEqualToString:[[navController receivedNotification]
-                                            objectForKey:@"gameID"]]) {
-                    break;
-                }
-            }
-            if ([[notificationGame gameID]
-                    isEqualToString:[[navController receivedNotification]
-                                        objectForKey:@"gameID"]]) {
-                [self performSegueWithIdentifier:@"gameTap" sender:self];
-                [boardController setGame:notificationGame];
-                [boardController setActiveGame:YES];
-                [boardController replayGame];
-                [[boardController boardTapRecognizer] setEnabled:YES];
-            }
+            [self openBoardForGameID:
+                      [NSString stringWithFormat:@"%@", [[navController receivedNotification]
+                                                            objectForKey:@"gameID"]]];
         } else if ([[navController receivedNotification]
                        objectForKey:@"setID"]) {
             long idx = 0;
@@ -3907,6 +3986,16 @@ array, and add a new row to the table view
                     }
                 }
             }
+        } else if ([[navController receivedNotification]
+                       objectForKey:@"liveBroadCastPlayer"] &&
+                   [[navController receivedNotification]
+                       objectForKey:@"liveBroadCastGame"]) {
+            // X22: a live-room invite opens the live lobby.
+            if (![self.navigationController.topViewController
+                    isKindOfClass:[LobbyViewController class]]) {
+                LobbyViewController *vc = [[LobbyViewController alloc] init];
+                [self.navigationController pushViewController:vc animated:YES];
+            }
         }
     } else {
         NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
@@ -3945,6 +4034,9 @@ array, and add a new row to the table view
         }
     }
     [navController setReceivedNotification:nil];
+    if (gameIDToRecheck) {
+        [self openBoardForGameID:gameIDToRecheck];
+    }
     [[UNUserNotificationCenter currentNotificationCenter]
         removeAllPendingNotificationRequests];
     long badgeNr = 0;
