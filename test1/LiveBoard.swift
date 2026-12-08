@@ -81,8 +81,11 @@ class LiveBoard: UIView {
 
     override func draw(_: CGRect) {
         let context = UIGraphicsGetCurrentContext()!
-        context.setLineWidth(1.2)
-        context.setStrokeColor(UIColor.black.cgColor)
+        // V7: 1 pt grid lines and filled star points at 70% black, 2 pt border.
+        let gridColor = UIColor(white: 0.0, alpha: 0.7).cgColor
+        context.setLineWidth(1.0)
+        context.setStrokeColor(gridColor)
+        context.setFillColor(gridColor)
         let margin = bounds.size.width / (2 * CGFloat(gridSize))
         // draw the grid
         for i in 0 ..< gridSize {
@@ -93,38 +96,33 @@ class LiveBoard: UIView {
             context.addLine(to: CGPoint(x: margin + CGFloat(i) * margin * 2, y: bounds.size.width - margin))
             context.strokePath()
         }
+        context.setLineWidth(2.0)
+        context.stroke(CGRect(x: margin, y: margin,
+                              width: bounds.size.width - 2 * margin,
+                              height: bounds.size.width - 2 * margin))
         var circle: CGRect
         if !go {
             if gridSize == 19 {
-                // draw the 5 little special circles (19×19 Pente layout)
-                circle = CGRect(x: margin + 12 * margin - margin / 2, y: margin + 12 * margin - margin / 2, width: margin, height: margin)
-                context.addEllipse(in: circle)
-                context.strokePath()
-                circle.origin.x = bounds.size.width - margin - 12 * margin - margin / 2
-                context.addEllipse(in: circle)
-                context.strokePath()
-                circle.origin.x = bounds.size.width - margin - 12 * margin - margin / 2
-                circle.origin.y = bounds.size.width - margin - 12 * margin - margin / 2
-                context.addEllipse(in: circle)
-                context.strokePath()
-                circle.origin.x = margin + 12 * margin - margin / 2
-                circle.origin.y = bounds.size.width - margin - 12 * margin - margin / 2
-                context.addEllipse(in: circle)
-                context.strokePath()
-                circle.origin.x = bounds.size.width / 2 - margin / 2
-                circle.origin.y = bounds.size.width / 2 - margin / 2
-                context.addEllipse(in: circle)
-                context.strokePath()
+                // draw the 5 filled star points (19×19 Pente layout, cols/rows {6, 9, 12})
+                let starPoints: [(CGFloat, CGFloat)] = [(6, 6), (12, 6), (12, 12), (6, 12), (9, 9)]
+                for (col, row) in starPoints {
+                    circle = CGRect(x: margin + 2 * col * margin - margin / 3,
+                                    y: margin + 2 * row * margin - margin / 3,
+                                    width: 2 * margin / 3,
+                                    height: 2 * margin / 3)
+                    context.addEllipse(in: circle)
+                    context.fillPath()
+                }
             } else if gridSize == 15 {
                 // draw 9 filled star-point dots at rows/cols {3, 7, 11} (15×15 Renju layout)
                 // indices: [48,52,56, 108,112,116, 168,172,176]
                 let starLines: [CGFloat] = [3.0, 7.0, 11.0]
                 for row in starLines {
                     for col in starLines {
-                        circle = CGRect(x: margin + 2 * col * margin - margin / 4,
-                                        y: margin + 2 * row * margin - margin / 4,
-                                        width: margin / 2,
-                                        height: margin / 2)
+                        circle = CGRect(x: margin + 2 * col * margin - margin / 3,
+                                        y: margin + 2 * row * margin - margin / 3,
+                                        width: 2 * margin / 3,
+                                        height: 2 * margin / 3)
                         context.addEllipse(in: circle)
                         context.fillPath()
                     }
@@ -168,6 +166,10 @@ class LiveBoard: UIView {
                 context.fillPath()
             }
         }
+        // Stones and markers below keep their previous drawing state.
+        context.setLineWidth(1.2)
+        context.setStrokeColor(UIColor.black.cgColor)
+        context.setFillColor(UIColor.black.cgColor)
         for i in 0 ..< gridSize {
             for j in 0 ..< gridSize {
                 if table.abstractBoard[i][j] > 0 {

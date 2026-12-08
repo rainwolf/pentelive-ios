@@ -147,8 +147,11 @@ static const NSTimeInterval kFlashInterval = 0.45;
 // An empty implementation adversely affects performance during animation.
 - (void)drawRect:(CGRect)rect {
     CGContextRef context = UIGraphicsGetCurrentContext();
-    CGContextSetLineWidth(context, 1.2);
-    CGContextSetStrokeColorWithColor(context, [UIColor blackColor].CGColor);
+    // V7: 1 pt grid lines and filled star points at 70% black, 2 pt border.
+    UIColor *gridColor = [UIColor colorWithWhite:0.0 alpha:0.7];
+    CGContextSetLineWidth(context, 1.0);
+    CGContextSetStrokeColorWithColor(context, gridColor.CGColor);
+    CGContextSetFillColorWithColor(context, gridColor.CGColor);
     int grid = [self grid];
     float margin = self.bounds.size.width / (2 * grid);
     // draw the grid
@@ -162,10 +165,13 @@ static const NSTimeInterval kFlashInterval = 0.45;
                                 self.bounds.size.width - margin);
         CGContextStrokePath(context);
     }
+    CGContextSetLineWidth(context, 2.0);
+    CGContextStrokeRect(context, CGRectMake(margin, margin,
+                                            self.bounds.size.width - 2 * margin,
+                                            self.bounds.size.width - 2 * margin));
     CGRect circle;
     if (self.go) {
         // Go star points, as on the live BoardView.
-        CGContextSetFillColorWithColor(context, [UIColor blackColor].CGColor);
         int c = grid / 2, l = grid == 9 ? 2 : 3;
         int r = grid - 1 - l;
         int stars[9][2] = {{c, c}, {l, l}, {l, r}, {r, r}, {r, l},
@@ -183,39 +189,28 @@ static const NSTimeInterval kFlashInterval = 0.45;
         int starPoints[9] = {48, 52, 56, 108, 112, 116, 168, 172, 176};
         for (int s = 0; s < 9; ++s) {
             int col = starPoints[s] % grid, row = starPoints[s] / grid;
-            circle = CGRectMake(margin + 2 * col * margin - margin / 2,
-                                margin + 2 * row * margin - margin / 2, margin,
-                                margin);
+            circle = CGRectMake(margin + 2 * col * margin - margin / 3,
+                                margin + 2 * row * margin - margin / 3,
+                                2 * margin / 3, 2 * margin / 3);
             CGContextAddEllipseInRect(context, circle);
-            CGContextStrokePath(context);
+            CGContextFillPath(context);
         }
     } else {
-        // draw the 5 little special circles
-        circle =
-            CGRectMake(margin + 12 * margin - margin / 2,
-                       margin + 12 * margin - margin / 2, margin, margin);
-        CGContextAddEllipseInRect(context, circle);
-        CGContextStrokePath(context);
-        circle.origin.x =
-            self.bounds.size.width - margin - 12 * margin - margin / 2;
-        CGContextAddEllipseInRect(context, circle);
-        CGContextStrokePath(context);
-        circle.origin.x =
-            self.bounds.size.width - margin - 12 * margin - margin / 2;
-        circle.origin.y =
-            self.bounds.size.width - margin - 12 * margin - margin / 2;
-        CGContextAddEllipseInRect(context, circle);
-        CGContextStrokePath(context);
-        circle.origin.x = margin + 12 * margin - margin / 2;
-        circle.origin.y =
-            self.bounds.size.width - margin - 12 * margin - margin / 2;
-        CGContextAddEllipseInRect(context, circle);
-        CGContextStrokePath(context);
-        circle.origin.x = self.bounds.size.width / 2 - margin / 2;
-        circle.origin.y = self.bounds.size.width / 2 - margin / 2;
-        CGContextAddEllipseInRect(context, circle);
-        CGContextStrokePath(context);
+        // draw the 5 star points (filled, V7); on 19x19 cols/rows {6, 9, 12}
+        float far = grid - 7, mid = (grid - 1) / 2.0f;
+        float starPoints[5][2] = {{6, 6}, {far, 6}, {far, far}, {6, far}, {mid, mid}};
+        for (int s = 0; s < 5; ++s) {
+            circle = CGRectMake(margin + 2 * starPoints[s][0] * margin - margin / 3,
+                                margin + 2 * starPoints[s][1] * margin - margin / 3,
+                                2 * margin / 3, 2 * margin / 3);
+            CGContextAddEllipseInRect(context, circle);
+            CGContextFillPath(context);
+        }
     }
+    // Stones and markers below keep their previous drawing state.
+    CGContextSetLineWidth(context, 1.2);
+    CGContextSetStrokeColorWithColor(context, [UIColor blackColor].CGColor);
+    CGContextSetFillColorWithColor(context, [UIColor blackColor].CGColor);
     // draw the game
 
     for (int i = 0; i < grid; ++i) {
