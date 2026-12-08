@@ -220,9 +220,16 @@ static NSString *PenteHexStringForColor(UIColor *color) {
     // Logged in: the Store row always (vacation days, restore, Manage
     // subscription), Subscribe! only for non-subscribers (spec 5.4); kids
     // never see the Kid accounts row.
-    self.hiddenKeys = [KidMode settingsHiddenKeysWithLoggedIn:loggedIn
-                                                   subscriber:(self.navC.player && self.navC.player.subscriber)
-                                                        isKid:self.navC.player.isKid];
+    NSMutableSet<NSString *> *hidden =
+        [[KidMode settingsHiddenKeysWithLoggedIn:loggedIn
+                                      subscriber:(self.navC.player && self.navC.player.subscriber)
+                                           isKid:self.navC.player.isKid] mutableCopy];
+    // X29: the delete link is only for a logged-in adult whose kid status is
+    // known (LinkPolicy treats "not loaded yet" as kid).
+    if ([LinkPolicy shouldTreatAsKid]) {
+        [hidden addObject:@"deleteAccountButton"];
+    }
+    self.hiddenKeys = hidden;
     [self setShowCreditsFooter:YES];
     [self setTitle:@"Settings"];
     [self.tableView setSeparatorColor:[UIColor blueColor]];
@@ -272,6 +279,22 @@ static NSString *PenteHexStringForColor(UIColor *color) {
     }
 }
 
+// X29: account deletion lives on the web (DeletePlayerServlet shows its own
+// confirmation with the account name). The credentials are POSTed in the body
+// (LoginFilter signs the web view in), never put in the URL, in a fresh web
+// session so an earlier web login as another account cannot take over.
+- (void)openDeleteAccountPage {
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    NSString *name = [defaults objectForKey:usernameKey] ?: @"";
+    NSString *pass = [defaults objectForKey:passwordKey] ?: @"";
+    NSString *address = development ? @"https://localhost/gameServer/deletePlayer"
+                                    : @"https://www.pente.org/gameServer/deletePlayer";
+    PenteWebViewController *web =
+        [PenteWebViewController postingFormTo:address
+                                       fields:@{@"name2" : name, @"password2" : pass}];
+    [self.navigationController pushViewController:web animated:YES];
+}
+
 - (void)settingsViewController:(IASKAppSettingsViewController *)sender
       buttonTappedForSpecifier:(IASKSpecifier *)specifier {
     if ([specifier.key isEqualToString:@"blockedPlayersButton"]) {
@@ -284,6 +307,10 @@ static NSString *PenteHexStringForColor(UIColor *color) {
         KidAccountsViewController *kids = [[KidAccountsViewController alloc] init];
         kids.player = self.navC.player;
         [self.navigationController pushViewController:kids animated:YES];
+        return;
+    }
+    if ([specifier.key isEqualToString:@"deleteAccountButton"]) {
+        [self openDeleteAccountPage];
         return;
     }
     if ([specifier.key isEqualToString:@"LoginButton"]) {
