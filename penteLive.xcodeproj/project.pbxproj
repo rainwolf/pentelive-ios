@@ -296,6 +296,7 @@
 		93913F0D555FA9FB23C9B8BD /* DashboardRealPayloadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 209222A884B0D807DC3B8F72 /* DashboardRealPayloadTests.swift */; };
 		9720E4BE68CE71797F9CC1BD /* MessageAuthorLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D812D9E08169B4990E2D9FF4 /* MessageAuthorLabel.swift */; };
 		990D041477F085330D7E2175 /* DashboardServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56695C43B8B3FC600459EC2F /* DashboardServiceTests.swift */; };
+		99F398D893939CB5565C4CF1 /* PenteErrorsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07AAB30AFACF782182B86740 /* PenteErrorsTests.swift */; };
 		9AC1667B1087BDD1E17C2A88 /* DBViewerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 277134F9159EE5F29056C938 /* DBViewerModels.swift */; };
 		9F850A349A46CB192B8FCFAE /* StoreEntryPointsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7CA59B7AF7DEC7A0BC5268E /* StoreEntryPointsTests.swift */; };
 		A0C897ACC40ECE4CCB290805 /* DBGameViewerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F7DAB76C7FC9A91EBF3E53C /* DBGameViewerViewController.swift */; };
@@ -352,6 +353,7 @@
 		D4A11111111111111111L003 /* RenjuPassTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A11111111111111111L004 /* RenjuPassTests.swift */; };
 		D4E9FF39D9AB2B203A1F5372 /* DBPreferencesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CFAC1D44728183B6FA59CD4 /* DBPreferencesTests.swift */; };
 		D5EEBF69DF3319F594473C96 /* PenteGameEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C04A941E308F1CBC0804C1A6 /* PenteGameEngineTests.swift */; };
+		D5F5CC8BC0DFE53289E17C49 /* PenteErrors.swift in Sources */ = {isa = PBXBuildFile; fileRef = E988EFC3F3D608B0FF242A64 /* PenteErrors.swift */; };
 		D7418C4FEBCAAB421932157A /* DBResultsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B8F0CA4C0325E1831E3C9DF /* DBResultsViewController.swift */; };
 		D836BAEE88141DCF9CE02CBB /* GoGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF08F02CC6ACC370781E5AA6 /* GoGame.swift */; };
 		D931AC63085CF366177863AC /* KidAccounts.swift in Sources */ = {isa = PBXBuildFile; fileRef = E36732198C6FD461BF86E5D2 /* KidAccounts.swift */; };
@@ -389,6 +391,7 @@
 
 /* Begin PBXFileReference section */
 		01B8551DCE0463B588A47B12 /* MessageAuthorLabelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MessageAuthorLabelTests.swift; sourceTree = "<group>"; };
+		07AAB30AFACF782182B86740 /* PenteErrorsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PenteErrorsTests.swift; sourceTree = "<group>"; };
 		09F5047DA9643A56940CC815 /* StoreKitTest.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKitTest.framework; path = System/Library/Frameworks/StoreKitTest.framework; sourceTree = SDKROOT; };
 		0BB7D9EDC42A7C21CE614BEB /* BoardVariantMappingTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardVariantMappingTests.swift; sourceTree = "<group>"; };
 		0CD896F5287C139D124DF4D5 /* StoreInfo.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StoreInfo.swift; sourceTree = "<group>"; };
@@ -789,6 +792,7 @@
 		E4BA6089918203FB8F929268 /* CorpusSnapshotGeneratorTests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CorpusSnapshotGeneratorTests.m; sourceTree = "<group>"; };
 		E5F0539DA310A85158CDB99B /* MoveResultTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MoveResultTests.swift; sourceTree = "<group>"; };
 		E8B3FB83B0F64A0F4F64541E /* StoreViewControllerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StoreViewControllerTests.swift; sourceTree = "<group>"; };
+		E988EFC3F3D608B0FF242A64 /* PenteErrors.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PenteErrors.swift; sourceTree = "<group>"; };
 		EA93ABE46EB1FC281CF2A2F4 /* DBGamesPagerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DBGamesPagerTests.swift; sourceTree = "<group>"; };
 		EF6E9CF83C944F2B4E0C5C8E /* StoreAdapters.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StoreAdapters.swift; sourceTree = "<group>"; };
 		EF8181BB2003C5DAF15A5359 /* DBPositionServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DBPositionServiceTests.swift; sourceTree = "<group>"; };
@@ -1029,6 +1033,7 @@
 				2F4C1A13CD117266643D41FC /* TbNoteService.swift */,
 				376EF7BC688BF32375F1ABA7 /* TbNotesController.swift */,
 				53FF9E852DB5EC5103A4A419 /* TbNoteViewController.swift */,
+				E988EFC3F3D608B0FF242A64 /* PenteErrors.swift */,
 			);
 			name = penteLive;
 			path = test1;
@@ -1364,6 +1369,7 @@
 				D3E70514AECEE9EE44466AA4 /* TbNoteTests.swift */,
 				828C633042E90AEDFD1A8E5A /* TbNotesControllerTests.swift */,
 				9E43C782A50D503532B347AE /* TbNoteViewControllerTests.swift */,
+				07AAB30AFACF782182B86740 /* PenteErrorsTests.swift */,
 			);
 			path = PenteEngineTests;
 			sourceTree = SOURCE_ROOT;
@@ -1790,6 +1796,7 @@
 				DCC6F929859085DA68E35F2E /* TbNoteTests.swift in Sources */,
 				1A8E83DBCA5C1E873370518B /* TbNotesControllerTests.swift in Sources */,
 				2EF84D6959C45F769D07AFBF /* TbNoteViewControllerTests.swift in Sources */,
+				99F398D893939CB5565C4CF1 /* PenteErrorsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1917,6 +1924,7 @@
 				5C97BBD6B767A7969A7405AA /* TbNoteService.swift in Sources */,
 				E353258F93258838CF65FB2C /* TbNotesController.swift in Sources */,
 				CB59166C7876867049E3D068 /* TbNoteViewController.swift in Sources */,
+				D5F5CC8BC0DFE53289E17C49 /* PenteErrors.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

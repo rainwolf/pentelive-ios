@@ -41,7 +41,10 @@
 #define KOTHSECTION 4
 
 @interface GamesTableViewController ()
-
+// X8: one "Sign-in failed" alert at a time; "Not now" mutes it until the next
+// successful dashboard load.
+@property(nonatomic) BOOL signInAlertShowing;
+@property(nonatomic) BOOL signInAlertMuted;
 @end
 
 @implementation GamesTableViewController
@@ -358,17 +361,13 @@ CGFloat bottomOffset = 0;
                             [[NSString alloc] initWithData:responseData
                                                   encoding:NSUTF8StringEncoding];
                         if (error) {
-                            [weakSelf3 noInternet:[NSString
-                                                 stringWithFormat:
-                                                     @"Trouble connecting to pente.org, please "
-                                                     @"try again in a bit.\nReason: %@",
-                                                     error.localizedDescription]];
+                            [weakSelf3 noInternet:[PenteErrors messageFor:error]];
                             return;
                         } else if ([dashboardString isEqualToString:@""] ||
                                    ([dashboardString rangeOfString:@"HTTP Error"].length !=
                                     0)) {
                             [weakSelf3 noInternet:
-                                      @"pente.org appears to be down, please try again later."];
+                                      NSLocalizedString(@"pente.org appears to be down, please try again later.", nil)];
                             return;
                         } else if ([dashboardString
                                        rangeOfString:
@@ -387,7 +386,7 @@ CGFloat bottomOffset = 0;
                                        rangeOfString:
                                            @"Invalid name or password, please try again."]
                                        .length != 0) {
-                            [weakSelf3 performSegueWithIdentifier:@"settingsTap" sender:weakSelf3];
+                            [weakSelf3 showSignInFailed];
                             //            settingsViewController.showAIOption = YES;
                             return;
                         } else {
@@ -403,17 +402,13 @@ CGFloat bottomOffset = 0;
                     return;
                 }
                 if (error) {
-                    [weakSelf2 noInternet:[NSString
-                                         stringWithFormat:
-                                             @"Trouble connecting to pente.org, please "
-                                             @"try again in a bit.\nReason: %@",
-                                             error.localizedDescription]];
+                    [weakSelf2 noInternet:[PenteErrors messageFor:error]];
                     return;
                 } else if ([dashboardString isEqualToString:@""] ||
                            ([dashboardString rangeOfString:@"HTTP Error"].length !=
                             0)) {
                     [weakSelf2 noInternet:
-                              @"pente.org appears to be down, please try again later."];
+                              NSLocalizedString(@"pente.org appears to be down, please try again later.", nil)];
                     return;
                 } else if ([dashboardString
                                rangeOfString:
@@ -432,7 +427,7 @@ CGFloat bottomOffset = 0;
                                rangeOfString:
                                    @"Invalid name or password, please try again."]
                                .length != 0) {
-                    [weakSelf2 performSegueWithIdentifier:@"settingsTap" sender:weakSelf2];
+                    [weakSelf2 showSignInFailed];
                     //            settingsViewController.showAIOption = YES;
                     return;
                 } else {
@@ -465,13 +460,17 @@ CGFloat bottomOffset = 0;
                 handler:^(UIAlertAction *action) {
                     [self performSegueWithIdentifier:@"MMAItap" sender:self];
                 }];
-    UIAlertAction *cancelAction = [UIAlertAction
-        actionWithTitle:NSLocalizedString(@"dismiss", nil)
-                  style:UIAlertActionStyleCancel
+    UIAlertAction *retryAction = [UIAlertAction
+        actionWithTitle:NSLocalizedString(@"Retry", nil)
+                  style:UIAlertActionStyleDefault
                 handler:^(UIAlertAction *action) {
-                    [self performSegueWithIdentifier:@"settingsTap"
-                                              sender:self];
+                    [self login];
                 }];
+    UIAlertAction *cancelAction =
+        [UIAlertAction actionWithTitle:NSLocalizedString(@"dismiss", nil)
+                                 style:UIAlertActionStyleCancel
+                               handler:nil];
+    [anonymousOrAIController addAction:retryAction];
     [anonymousOrAIController addAction:aiAction];
     [anonymousOrAIController addAction:cancelAction];
 
@@ -3355,6 +3354,54 @@ array, and add a new row to the table view
     //    }
 }
 
+- (void)showSignInFailed {
+    if (self.signInAlertShowing || self.signInAlertMuted) {
+        return;
+    }
+    self.signInAlertShowing = YES;
+    __weak typeof(self) weakSelf = self;
+    [PenteAlert showWithTitle:NSLocalizedString(@"Sign-in failed", nil)
+                      message:NSLocalizedString(@"pente.org did not accept your username "
+                                                @"or password. Please sign in again.",
+                                                nil)
+            cancelButtonTitle:NSLocalizedString(@"Not now", nil)
+            otherButtonTitles:@[ NSLocalizedString(@"Sign in", nil) ]
+                      handler:^(NSInteger buttonIndex) {
+                          __strong typeof(weakSelf) s = weakSelf;
+                          if (!s) return;
+                          s.signInAlertShowing = NO;
+                          if (buttonIndex == 1) {
+                              [s performSegueWithIdentifier:@"settingsTap" sender:s];
+                          } else {
+                              s.signInAlertMuted = YES;
+                          }
+                      }];
+}
+
+- (void)showDashboardError:(NSError *)error {
+    NSString *message =
+        (error.code == DashboardErrorCodeNetwork)
+            ? NSLocalizedString(@"Can't reach pente.org right now. Check your "
+                                @"connection and try again.",
+                                nil)
+            : NSLocalizedString(@"pente.org is having trouble right now. Please "
+                                @"try again in a bit.",
+                                nil);
+    [self performSelector:@selector(pullDownToReloadActionFinished) withObject:nil];
+    self.tableView.layer.borderWidth = 0.0;
+    [self.tableView setUserInteractionEnabled:YES];
+    __weak typeof(self) weakSelf = self;
+    [PenteAlert showWithTitle:NSLocalizedString(@"Couldn't load your games", nil)
+                      message:message
+            cancelButtonTitle:NSLocalizedString(@"OK", nil)
+            otherButtonTitles:@[ NSLocalizedString(@"Retry", nil) ]
+                      handler:^(NSInteger buttonIndex) {
+                          if (buttonIndex == 1) {
+                              [weakSelf refreshDashboard];
+                          }
+                      }];
+}
+
 - (void)showErrorAlertWithMessage:(NSString *)message {
     [PenteAlert showWithTitle:NSLocalizedString(@"Error", nil)
                       message:[NSString
@@ -3462,8 +3509,13 @@ array, and add a new row to the table view
                     [strongSelf performSelector:@selector(pullDownToReloadActionFinished)
                                      withObject:nil];
                     [strongSelf.tableView setUserInteractionEnabled:YES];
+                    // X8: stored credentials were refused; say so instead of a
+                    // silent empty home. No credentials = logged out: stay quiet.
+                    if (user.length > 0 && pass.length > 0) {
+                        [strongSelf showSignInFailed];
+                    }
                 } else {
-                    [strongSelf showErrorAlertWithMessage:error.localizedDescription];
+                    [strongSelf showDashboardError:error];
                 }
                 return;
             }
@@ -3476,6 +3528,7 @@ array, and add a new row to the table view
 }
 
 - (void)applyDashboard:(Dashboard *)dashboard wantsAvatars:(BOOL)wantsToSeeAvatars {
+    self.signInAlertMuted = NO;
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     [defaults setBool:YES forKey:@"registrationSuccess"];
 

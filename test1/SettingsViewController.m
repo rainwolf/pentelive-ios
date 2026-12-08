@@ -277,6 +277,12 @@ static NSString *PenteHexStringForColor(UIColor *color) {
         if (!((username == nil) || (password == nil) ||
               [username isEqualToString:@""] ||
               [password isEqualToString:@""])) {
+            // X8: visible progress while logging out and back in.
+            UIView *host = self.navigationController.view ?: self.view;
+            PenteSpinnerOverlay *overlay =
+                [[PenteSpinnerOverlay alloc] initWithFrame:host.bounds];
+            [host addSubview:overlay];
+            [overlay startAnimating];
             NSMutableURLRequest *request = [[NSMutableURLRequest alloc] init];
             NSString *url = @"https://www.pente.org/gameServer/logout";
             if (development) {
@@ -307,24 +313,18 @@ static NSString *PenteHexStringForColor(UIColor *color) {
                     NSString *dashboardString =
                         [[NSString alloc] initWithData:responseData
                                               encoding:NSUTF8StringEncoding];
+                    [overlay stopAnimating];
+                    [overlay removeFromSuperview];
                     //            NSLog(@"kittyyyyyyString -%@-", dashboardString);
 
                     if (error) {
-                        [PenteAlert showWithTitle:@"Error"
-                                          message:[NSString stringWithFormat:
-                                                            NSLocalizedString(
-                                                                @"Trouble connecting "
-                                                                @"to pente.org, "
-                                                                @"please try again in "
-                                                                @"a bit.\nReason: %@",
-                                                                nil),
-                                                            error.localizedDescription]
+                        [PenteAlert showWithTitle:NSLocalizedString(@"Error", nil)
+                                          message:[PenteErrors messageFor:error]
                                 cancelButtonTitle:@"OK"];
                     } else if ([dashboardString isEqualToString:@""]) {
                         [weakSelf2.navC setLoggedIn:NO];
-                        [PenteAlert showWithTitle:@"Error"
-                                          message:@"pente.org appears to be down, "
-                                                  @"please try again later."
+                        [PenteAlert showWithTitle:NSLocalizedString(@"Error", nil)
+                                          message:NSLocalizedString(@"pente.org appears to be down, please try again later.", nil)
                                 cancelButtonTitle:@"OK"];
 
                     } else if ([dashboardString
@@ -340,10 +340,8 @@ static NSString *PenteHexStringForColor(UIColor *color) {
                                    rangeOfString:
                                        @"<h2>Pente.org is undergoing maintenance.</h2>"]
                                    .length != 0) {
-                        [PenteAlert showWithTitle:@"Maintenance"
-                                          message:@"pente.org is undergoing maintenance, "
-                                                  @"please "
-                                                  @"try again in a few minutes."
+                        [PenteAlert showWithTitle:NSLocalizedString(@"Maintenance", nil)
+                                          message:NSLocalizedString(@"pente.org is undergoing maintenance, please try again in a few minutes.", nil)
                                 cancelButtonTitle:@"OK"];
                     } else {
                         [weakSelf2.navC setLoggedIn:YES];
@@ -355,6 +353,13 @@ static NSString *PenteHexStringForColor(UIColor *color) {
                     }
                 }];
             }];
+        }
+        else {
+            [PenteAlert showWithTitle:NSLocalizedString(@"Sign in", nil)
+                              message:NSLocalizedString(@"Enter your username and "
+                                                        @"password, then tap Login.",
+                                                        nil)
+                    cancelButtonTitle:NSLocalizedString(@"OK", nil)];
         }
     }
     if ([specifier.key isEqualToString:@"SignupButton"]) {
@@ -373,7 +378,7 @@ static NSString *PenteHexStringForColor(UIColor *color) {
              ![[username stringByTrimmingCharactersInSet:testChars]
                  isEqualToString:@""] ||
              ([username length] < 5) || ([username length] > 10))) {
-            [PenteAlert showWithTitle:@"Error"
+            [PenteAlert showWithTitle:NSLocalizedString(@"Error", nil)
                               message:NSLocalizedString(@"Please enter a username, "
                                                         @"5 to 10 characters "
                                                         @"long and consisting of "
@@ -387,7 +392,7 @@ static NSString *PenteHexStringForColor(UIColor *color) {
              ![[password stringByTrimmingCharactersInSet:testChars]
                  isEqualToString:@""] ||
              ([password length] < 5) || ([password length] > 16))) {
-            [PenteAlert showWithTitle:@"Error"
+            [PenteAlert showWithTitle:NSLocalizedString(@"Error", nil)
                               message:NSLocalizedString(@"Please enter a password, "
                                                         @"5 to 16 characters "
                                                         @"long and consisting of "
@@ -398,21 +403,21 @@ static NSString *PenteHexStringForColor(UIColor *color) {
             return;
         }
         if (![passwordVerification isEqualToString:password]) {
-            [PenteAlert showWithTitle:@"Error"
+            [PenteAlert showWithTitle:NSLocalizedString(@"Error", nil)
                               message:NSLocalizedString(@"Passwords don't match.",
                                                         nil)
                     cancelButtonTitle:@"OK"];
             return;
         }
         if (emailAddress.length == 0) {
-            [PenteAlert showWithTitle:@"Error"
+            [PenteAlert showWithTitle:NSLocalizedString(@"Error", nil)
                               message:NSLocalizedString(
                                           @"No email address provided.", nil)
                     cancelButtonTitle:@"OK"];
             return;
         }
         if (![defaults boolForKey:@"RatedPlayPolicyAccepted"]) {
-            [PenteAlert showWithTitle:@"Error"
+            [PenteAlert showWithTitle:NSLocalizedString(@"Error", nil)
                               message:@"You have to agree to Pente.org's Rated Play "
                                       @"Policy before signing up."
                     cancelButtonTitle:@"OK"];
@@ -465,8 +470,7 @@ static NSString *PenteHexStringForColor(UIColor *color) {
             } else if ([dashboardString isEqualToString:@""]) {
                 [weakSelf.navC setLoggedIn:NO];
                 [PenteAlert showWithTitle:NSLocalizedString(@"Error", nil)
-                                  message:@"pente.org appears to be down, please try "
-                                          @"again later."
+                                  message:NSLocalizedString(@"pente.org appears to be down, please try again later.", nil)
                         cancelButtonTitle:NSLocalizedString(@"OK", nil)];
 
             } else if ([dashboardString
@@ -487,10 +491,8 @@ static NSString *PenteHexStringForColor(UIColor *color) {
                            rangeOfString:
                                @"<h2>Pente.org is undergoing maintenance.</h2>"]
                            .length != 0) {
-                [PenteAlert showWithTitle:@"Maintenance"
-                                  message:@"pente.org is undergoing "
-                                          @"maintenance, please try "
-                                          @"again in a few minutes."
+                [PenteAlert showWithTitle:NSLocalizedString(@"Maintenance", nil)
+                                  message:NSLocalizedString(@"pente.org is undergoing maintenance, please try again in a few minutes.", nil)
                         cancelButtonTitle:@"OK"];
             } else {
                 [defaults removeObjectForKey:@"emailAddress"];

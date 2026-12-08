@@ -2245,14 +2245,49 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
              if (!strongSelf)
                  return;
              [strongSelf->spinner stopAnimating];
-             if (error) {
-                 [PenteAlert
-                         showWithTitle:NSLocalizedString(@"Error", nil)
-                               message:[NSString stringWithFormat:
-                                                     NSLocalizedString(
-                                                         @"Reason: %@", nil),
-                                                     error.localizedDescription]
-                     cancelButtonTitle:@"OK"];
+             [strongSelf->spinner setHidden:YES];
+             // X10: PenteHTTPClient reports HTTP 4xx/5xx as an error but still
+             // passes the body. That is a server answer: fall through to the
+             // status/body checks below (Renju rejection text, generic refusal).
+             if (error && ![PenteErrors isHTTPStatusError:error response:response]) {
+                 if (![PenteErrors wasCertainlyNotSent:error]) {
+                     // X10: timeout, dropped connection or other unknown outcome.
+                     // The server may have applied the move. Never resend
+                     // blindly: reload the dashboard (server truth) and let the
+                     // player reopen the game.
+                     [PenteAlert
+                             showWithTitle:NSLocalizedString(@"Move not confirmed", nil)
+                                   message:NSLocalizedString(
+                                               @"pente.org did not answer in time, so your "
+                                               @"move may or may not have been played. Your "
+                                               @"games will be reloaded; open this game again "
+                                               @"to check.",
+                                               nil)
+                         cancelButtonTitle:NSLocalizedString(@"OK", nil)
+                         otherButtonTitles:nil
+                                   handler:^(NSInteger buttonIndex) {
+                                       __strong typeof(weakSelf) s = weakSelf;
+                                       if (!s) return;
+                                       PenteNavigationViewController *nav =
+                                           (PenteNavigationViewController *)s.navigationController;
+                                       [nav setDidMove:YES];
+                                       [nav popToRootViewControllerAnimated:YES];
+                                   }];
+                     return;
+                 }
+                 // The request did not reach the server: keep the staged move,
+                 // re-enable Submit and offer Retry.
+                 [strongSelf->submitButton setEnabled:YES];
+                 [PenteAlert showWithTitle:NSLocalizedString(@"Move not sent", nil)
+                                   message:[PenteErrors messageFor:error]
+                         cancelButtonTitle:NSLocalizedString(@"Cancel", nil)
+                         otherButtonTitles:@[ NSLocalizedString(@"Retry", nil) ]
+                                   handler:^(NSInteger buttonIndex) {
+                                       __strong typeof(weakSelf) s = weakSelf;
+                                       if (s && buttonIndex == 1) {
+                                           [s submitMove:s->submitButton];
+                                       }
+                                   }];
                  return;
              }
              NSInteger status =
@@ -2280,6 +2315,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                     [body containsString:@"decision"] ||
                     [body containsString:@"Selected"])));
              if (rejected) {
+                 [strongSelf->submitButton setEnabled:YES];
                  [PenteAlert
                          showWithTitle:NSLocalizedString(@"Move rejected", nil)
                                message:body.length
@@ -2287,6 +2323,18 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                                            : NSLocalizedString(
                                                  @"Renju move rejected.", nil)
                      cancelButtonTitle:@"OK"];
+                 return;
+             }
+             if (status >= 400 || error) {
+                 // X10: any other server refusal is not a success either. The
+                 // server answered, so no Retry: the player reloads the game.
+                 [strongSelf->submitButton setEnabled:YES];
+                 [PenteAlert showWithTitle:NSLocalizedString(@"Move not sent", nil)
+                                   message:NSLocalizedString(
+                                               @"pente.org could not accept this move. "
+                                               @"Reload the game and try again.",
+                                               nil)
+                         cancelButtonTitle:NSLocalizedString(@"OK", nil)];
                  return;
              }
              strongSelf.drawArmed = NO; // consumed by this submitted move
