@@ -84,5 +84,9 @@
 - (void)toInvitationsWithPlayer:(NSString *)playerName;
 /// Dismisses actionPopover (if any), then runs `then` once it is gone.
 - (void)dismissActionPopoverThen:(void (^)(void))then;
+/// X5: sends a decline still in its undo window now, then calls completion on
+/// the main queue once no decline POST is in flight. Settings calls this before
+/// logging out or in, so the POST never goes out under another account.
+- (void)flushPendingDeclineWithCompletion:(void (^)(void))completion;
 
 @end

@@ -48,7 +48,24 @@
 // X22: a tapped game that was not on the dashboard; looked up once more after
 // one refresh, then given up with a banner.
 @property(nonatomic, copy, nullable) NSString *notificationGameIDAfterRefresh;
+// X5 decline-with-undo: one pending decline at a time, sent when its token
+// is still current after kDeclineUndoSeconds.
+@property(nonatomic, strong, nullable) Game *pendingDeclineInvitation;
+@property(nonatomic) NSInteger pendingDeclineRow;
+@property(nonatomic, strong, nullable) NSUUID *pendingDeclineToken;
+// Set ids whose decline POST is in flight: still hidden from refreshes until
+// the reply arrives, and waited for before an account switch.
+@property(nonatomic, strong) NSMutableSet<NSString *> *sendingDeclineSetIDs;
+@property(nonatomic, strong) NSMutableArray<dispatch_block_t> *afterDeclinesSent;
+// X5 accept "Open": the new game is the one vs acceptedOpponent that was not
+// on the dashboard before the accept (the mobile reply carries no gid).
+@property(nonatomic, copy, nullable) NSString *acceptedOpponent;
+@property(nonatomic, strong, nullable) NSSet<NSString *> *gameIDsBeforeAccept;
+@property(nonatomic) BOOL openAcceptedGameAfterRefresh;
 @end
+
+static const NSTimeInterval kDeclineUndoSeconds = 5.0;
+static const NSTimeInterval kAcceptBannerSeconds = 6.0; // long enough to reach "Open"
 
 @implementation GamesTableViewController
 @synthesize player;
@@ -138,6 +155,15 @@ CGFloat bottomOffset = 0;
            selector:@selector(storeSessionLost:)
                name:StoreService.sessionLostNotification
              object:nil];
+    self.sendingDeclineSetIDs = [NSMutableSet set];
+    self.afterDeclinesSent = [NSMutableArray array];
+    // X5: a decline still in its undo window is sent when the app leaves the
+    // foreground (a suspended timer would otherwise never fire if the app is
+    // then killed).
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(flushPendingDeclineInBackground)
+                                                 name:UIApplicationDidEnterBackgroundNotification
+                                               object:nil];
 
     selectedInvitationCell = nil;
     selectedPublicInvitationCell = nil;
@@ -2427,6 +2453,170 @@ array, and add a new row to the table view
     }];
 }
 
+/// POSTs Accept or Decline to tb/replyInvitation. completion runs on the main
+/// queue with errorText nil on success, else plain copy or the server's own
+/// "Reply Invitation failed:" text. canRetry is YES only when the request
+/// certainly never reached the server (a refusal or an unknown outcome is not
+/// retried blindly; the refresh shows server truth). inviteeMessage stays
+/// empty: the server's kid rule (ReplyInvitationServlet, KidChatPolicy) is
+/// unaffected.
+- (void)sendInvitationReplyForSetID:(NSString *)setID
+                            command:(NSString *)command
+                         completion:(void (^)(NSString *_Nullable errorText, BOOL canRetry))completion {
+    NSString *url = development
+                        ? @"https://localhost/gameServer/tb/replyInvitation"
+                        : @"https://www.pente.org/gameServer/tb/replyInvitation";
+    NSString *post = [NSString
+        stringWithFormat:@"sid=%@&inviteeMessage=&command=%@&mobile=", setID, command];
+    NSData *postData = [post dataUsingEncoding:NSASCIIStringEncoding
+                          allowLossyConversion:YES];
+    NSMutableURLRequest *request =
+        [[NSMutableURLRequest alloc] initWithURL:[NSURL URLWithString:url]];
+    [request setHTTPMethod:@"POST"];
+    [request setValue:[NSString stringWithFormat:@"%lu", (unsigned long)postData.length]
+        forHTTPHeaderField:@"Content-Length"];
+    [request setValue:@"application/x-www-form-urlencoded"
+        forHTTPHeaderField:@"Content-Type"];
+    [request setHTTPBody:postData];
+    [request setTimeoutInterval:7.0];
+    [PenteHTTPClient sendRequest:request completion:^(NSData *data, NSURLResponse *response, NSError *error) {
+        if (error && ![PenteErrors isHTTPStatusError:error response:response]) {
+            BOOL notSent = [PenteErrors wasCertainlyNotSent:error];
+            completion(notSent ? [PenteErrors messageFor:error]
+                               : NSLocalizedString(@"pente.org did not answer in time. Your "
+                                                   @"games will be reloaded to show what "
+                                                   @"happened.",
+                                                   nil),
+                       notSent);
+            return;
+        }
+        NSString *body =
+            data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"";
+        if (!error && [PenteErrors isMobileSuccessWithBody:body url:response.URL]) {
+            completion(nil, NO);
+            return;
+        }
+        completion([PenteErrors serverFailureTextIn:body prefix:@"Reply Invitation failed:"]
+                       ?: NSLocalizedString(@"pente.org could not process your reply. "
+                                            @"Please try again.",
+                                            nil),
+                   NO);
+    }];
+}
+
+- (void)removeInvitationRowAtIndexPath:(NSIndexPath *)path {
+    [UIView animateWithDuration:0.3
+        animations:^{
+            [self removeButtonsFromCell];
+            [self.tableView beginUpdates];
+            selectedInvitationIndexPath = nil;
+            [self.tableView endUpdates];
+            selectedInvitationCell = nil;
+        }
+        completion:^(BOOL finished) {
+            [self performSelector:@selector(scrollViewDidScroll:)
+                       withObject:self.tableView
+                       afterDelay:0.01];
+        }];
+    [self.player.invitations removeObjectAtIndex:path.row];
+    [UIView animateWithDuration:0.3
+                     animations:^{
+                         [self.tableView deleteRowsAtIndexPaths:@[ path ]
+                                               withRowAnimation:UITableViewRowAnimationFade];
+                     }];
+}
+
+- (Game *)acceptedGameIsActive:(BOOL *)isActive {
+    if (!self.acceptedOpponent) {
+        return nil;
+    }
+    for (Game *g in [self.player activeGames]) {
+        if (![self.gameIDsBeforeAccept containsObject:g.gameID] &&
+            [g.opponentName caseInsensitiveCompare:self.acceptedOpponent] == NSOrderedSame) {
+            *isActive = YES;
+            return g;
+        }
+    }
+    for (Game *g in [self.player nonActiveGames]) {
+        if (![self.gameIDsBeforeAccept containsObject:g.gameID] &&
+            [g.opponentName caseInsensitiveCompare:self.acceptedOpponent] == NSOrderedSame) {
+            *isActive = NO;
+            return g;
+        }
+    }
+    return nil;
+}
+
+- (void)openAcceptedGame {
+    [self.navigationController popToViewController:self animated:NO];
+    BOOL active = NO;
+    Game *game = [self acceptedGameIsActive:&active];
+    if (game) {
+        self.acceptedOpponent = nil;
+        self.openAcceptedGameAfterRefresh = NO;
+        [self openBoardForGame:game active:active];
+        return;
+    }
+    if (self.openAcceptedGameAfterRefresh) { // already refreshed once: stop
+        self.openAcceptedGameAfterRefresh = NO;
+        [PenteAlert showWithTitle:nil
+                          message:NSLocalizedString(@"The new game isn't in your list "
+                                                    @"yet. Pull down to refresh, then "
+                                                    @"open it from your games.",
+                                                    nil)
+                cancelButtonTitle:NSLocalizedString(@"OK", nil)];
+        return;
+    }
+    self.openAcceptedGameAfterRefresh = YES;
+    [self refreshDashboard];
+}
+
+/// X5 accept: waits for the server, then offers "Open" on the new game. A
+/// failure shows the server's text; Retry only when the request never left.
+- (void)sendAcceptForInvitation:(Game *)invitation knownGameIDs:(NSSet<NSString *> *)known {
+    NSString *opponent = [invitation opponentName];
+    __weak typeof(self) weakSelf = self;
+    [self sendInvitationReplyForSetID:[invitation gameID]
+                              command:@"Accept"
+                           completion:^(NSString *errorText, BOOL canRetry) {
+        __strong typeof(weakSelf) s = weakSelf;
+        if (!s) return;
+        [s refreshDashboard]; // server truth: a refused invite comes back
+        if (errorText) {
+            [PenteAlert showWithTitle:NSLocalizedString(@"Couldn't accept invitation", nil)
+                              message:errorText
+                    cancelButtonTitle:NSLocalizedString(@"OK", nil)
+                    otherButtonTitles:canRetry ? @[ NSLocalizedString(@"Retry", nil) ] : nil
+                              handler:^(NSInteger buttonIndex) {
+                                  if (buttonIndex == 1) {
+                                      [weakSelf sendAcceptForInvitation:invitation knownGameIDs:known];
+                                  }
+                              }];
+            return;
+        }
+        s.acceptedOpponent = opponent;
+        s.gameIDsBeforeAccept = known;
+        [PenteBanner
+            showNotificationInViewController:s.navigationController
+                                       title:[NSString stringWithFormat:
+                                                           NSLocalizedString(@"Game vs %@ started", nil),
+                                                           opponent]
+                                    subtitle:[invitation gameType]
+                                       image:nil
+                                        type:PenteBannerTypeSuccess
+                                    duration:kAcceptBannerSeconds
+                                    callback:nil
+                                 buttonTitle:NSLocalizedString(@"Open", nil)
+                              buttonCallback:^{
+                                  [PenteBanner dismissActiveNotification];
+                                  [weakSelf openAcceptedGame];
+                              }
+                                  atPosition:PenteBannerPositionBottom
+                        canBeDismissedByUser:YES];
+        [NotificationPermission askInContext];
+    }];
+}
+
 - (void)acceptInvitation:(UIButton *)sender {
     //    long count = [[self.player activeGames] count] + [[self.player
     //    nonActiveGames] count]; for (Game *game in [self.player
@@ -2450,21 +2640,15 @@ array, and add a new row to the table view
 
     NSIndexPath *tmpPath = selectedInvitationIndexPath;
 
-    NSString *url = @"https://www.pente.org/gameServer/tb/replyInvitation";
-    if (development) {
-        url = @"https://localhost/gameServer/tb/replyInvitation";
+    Game *invitation = [self.player.invitations objectAtIndex:tmpPath.row];
+    NSMutableSet<NSString *> *known = [NSMutableSet set];
+    for (Game *g in [self.player activeGames]) {
+        if (g.gameID) [known addObject:g.gameID];
     }
-    NSString *postString = [NSString
-        stringWithFormat:@"sid=%@&inviteeMessage=&command=Accept&mobile=",
-                         [[self.player.invitations objectAtIndex:tmpPath.row]
-                             gameID]];
-    NSDictionary *urlAndPostString = [NSDictionary
-        dictionaryWithObjects:[NSArray arrayWithObjects:url, postString, nil]
-                      forKeys:[NSArray
-                                  arrayWithObjects:@"url", @"postString", nil]];
-    [NSThread detachNewThreadSelector:@selector(postToPenteOrgUrl:)
-                             toTarget:self
-                           withObject:urlAndPostString];
+    for (Game *g in [self.player nonActiveGames]) {
+        if (g.gameID) [known addObject:g.gameID];
+    }
+    [self sendAcceptForInvitation:invitation knownGameIDs:known];
 
     NSString *newFriend =
         [[self.player.invitations objectAtIndex:tmpPath.row] opponentName];
@@ -2508,85 +2692,187 @@ array, and add a new row to the table view
                 deleteRowsAtIndexPaths:[NSArray arrayWithObject:tmpPath]
                       withRowAnimation:UITableViewRowAnimationFade];
         }
-        completion:^(BOOL finished) {
-            [self refreshDashboard];
-        }];
+        completion:^(BOOL finished) {}];
 }
 
-- (void)rejectInvitation:(UIButton *)sender {
-    //    [self.tableView setUserInteractionEnabled: NO];
-    self.tableView.layer.borderWidth = 1.5;
-
-    NSIndexPath *tmpPath = selectedInvitationIndexPath;
-
-    NSString *post = [NSString
-        stringWithFormat:@"sid=%@&inviteeMessage=&command=Decline&mobile=",
-                         [[self.player.invitations objectAtIndex:tmpPath.row]
-                             gameID]];
-    NSData *postData = [post dataUsingEncoding:NSASCIIStringEncoding
-                          allowLossyConversion:YES];
-    NSString *postLength =
-        [NSString stringWithFormat:@"%lu", (unsigned long)[postData length]];
-
-    NSMutableURLRequest *request = [[NSMutableURLRequest alloc] init];
-    NSURL *url = [NSURL
-        URLWithString:@"https://www.pente.org/gameServer/tb/replyInvitation"];
-    if (development) {
-        url = [NSURL
-            URLWithString:@"https://localhost/gameServer/tb/replyInvitation"];
+- (void)declineSelectedInvitationNow {
+    // Immediate decline (used after Block, which already asked for
+    // confirmation): no undo window. The row is removed by the refresh
+    // (server truth), not by index: the section may have been collapsed and
+    // the selection moved while the POST was in flight.
+    NSIndexPath *path = selectedInvitationIndexPath;
+    if (!path || path.row >= (NSInteger)self.player.invitations.count) {
+        return;
     }
-    [request setURL:url];
-    [request setHTTPMethod:@"POST"];
-    [request setValue:postLength forHTTPHeaderField:@"Content-Length"];
-    [request setValue:@"application/x-www-form-urlencoded"
-        forHTTPHeaderField:@"Content-Type"];
-    [request setHTTPBody:postData];
-    [request setTimeoutInterval:7.0];
+    Game *invitation = [self.player.invitations objectAtIndex:path.row];
+    NSString *setID = [invitation gameID];
+    self.tableView.layer.borderWidth = 1.5;
+    [self postDeclineForSetID:setID];
+}
 
-    //    [request setHTTPShouldUsePipelining: YES];
+/// X5: Decline hides the row at once and shows "Undo"; the POST is sent
+/// kDeclineUndoSeconds after the tap unless undone. The timer starts at the
+/// tap, not when the banner appears (PenteBanner queues banners), so a late
+/// Undo can find the decline already sent: it then says "Already declined".
+- (void)rejectInvitation:(UIButton *)sender {
+    NSIndexPath *path = selectedInvitationIndexPath;
+    if (!path || path.row >= (NSInteger)self.player.invitations.count) {
+        return;
+    }
+    [self flushPendingDecline]; // an earlier decline still in its window is sent now
+    Game *invitation = [self.player.invitations objectAtIndex:path.row];
+    NSUUID *token = [NSUUID UUID];
+    self.pendingDeclineInvitation = invitation;
+    self.pendingDeclineRow = path.row;
+    self.pendingDeclineToken = token;
+    [self removeInvitationRowAtIndexPath:path];
 
+    // Unique subtitle: PenteBanner drops a banner whose title and subtitle
+    // match one queued or showing (two declines from the same inviter).
+    NSString *subtitle =
+        [NSString stringWithFormat:@"%@ · #%@", [invitation gameType] ?: @"", [invitation gameID]];
     __weak typeof(self) weakSelf = self;
-    [PenteHTTPClient sendRequest:request completion:^(NSData *responseData, NSURLResponse *response, NSError *error) {
-        if (error) {
-            [PenteAlert showWithTitle:NSLocalizedString(@"Error", nil)
-                              message:[NSString
-                                          stringWithFormat:NSLocalizedString(
-                                                               @"Reason: %@", nil),
-                                                           error.localizedDescription]
-                    cancelButtonTitle:NSLocalizedString(@"OK", nil)];
-            return;
+    [PenteBanner
+        showNotificationInViewController:self.navigationController
+                                   title:[NSString stringWithFormat:
+                                                       NSLocalizedString(@"Invitation from %@ declined", nil),
+                                                       [invitation opponentName]]
+                                subtitle:subtitle
+                                   image:nil
+                                    type:PenteBannerTypeMessage
+                                duration:kDeclineUndoSeconds
+                                callback:nil
+                             buttonTitle:NSLocalizedString(@"Undo", nil)
+                          buttonCallback:^{
+                              [PenteBanner dismissActiveNotification];
+                              [weakSelf undoPendingDeclineWithToken:token subtitle:subtitle];
+                          }
+                              atPosition:PenteBannerPositionBottom
+                    canBeDismissedByUser:YES];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kDeclineUndoSeconds * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+                       [weakSelf sendPendingDeclineWithToken:token];
+                   });
+}
+
+- (void)undoPendingDeclineWithToken:(NSUUID *)token subtitle:(NSString *)subtitle {
+    if (![self.pendingDeclineToken isEqual:token]) {
+        // Already sent (timer fired, a later decline flushed it, or the app
+        // went to the background). Say so instead of silently doing nothing.
+        [PenteBanner showNotificationInViewController:self.navigationController
+                                                title:NSLocalizedString(@"Already declined", nil)
+                                             subtitle:subtitle
+                                                 type:PenteBannerTypeMessage
+                                             duration:PenteBannerDurationAutomatic
+                                 canBeDismissedByUser:YES];
+        return;
+    }
+    Game *invitation = self.pendingDeclineInvitation;
+    NSInteger row = MIN(self.pendingDeclineRow, (NSInteger)self.player.invitations.count);
+    self.pendingDeclineInvitation = nil;
+    self.pendingDeclineToken = nil;
+    [self.player.invitations insertObject:invitation atIndex:row];
+    [self.tableView reloadData];
+}
+
+- (void)flushPendingDecline {
+    if (self.pendingDeclineToken) {
+        [self sendPendingDeclineWithToken:self.pendingDeclineToken];
+    }
+}
+
+- (void)flushPendingDeclineWithCompletion:(void (^)(void))completion {
+    [self flushPendingDecline];
+    if (self.sendingDeclineSetIDs.count == 0) {
+        completion();
+        return;
+    }
+    [self.afterDeclinesSent addObject:[completion copy]];
+}
+
+/// X5: background → send now, inside a background task so the POST can finish.
+- (void)flushPendingDeclineInBackground {
+    if (!self.pendingDeclineToken && self.sendingDeclineSetIDs.count == 0) {
+        return;
+    }
+    UIApplication *app = [UIApplication sharedApplication];
+    __block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
+    task = [app beginBackgroundTaskWithName:@"X5 decline"
+                          expirationHandler:^{
+                              [app endBackgroundTask:task];
+                              task = UIBackgroundTaskInvalid;
+                          }];
+    [self flushPendingDeclineWithCompletion:^{
+        if (task != UIBackgroundTaskInvalid) {
+            [app endBackgroundTask:task];
+            task = UIBackgroundTaskInvalid;
         }
-        //    NSData *responseData = [PenteHTTPClient sendSynchronousRequest:request
-        //    returningResponse:&response error:&error]; NSString *dashboardString =
-        //    [[NSString alloc] initWithData:responseData
-        //    encoding:NSUTF8StringEncoding];
-
-        [UIView animateWithDuration:0.3
-            animations:^{
-                [weakSelf removeButtonsFromCell];
-                [weakSelf.tableView beginUpdates];
-                selectedInvitationIndexPath = nil;
-                [weakSelf.tableView endUpdates];
-                selectedInvitationCell = nil;
-            }
-            completion:^(BOOL finished) {
-                [weakSelf performSelector:@selector(scrollViewDidScroll:)
-                           withObject:weakSelf.tableView
-                           afterDelay:0.01];
-            }];
-
-        [weakSelf.player.invitations removeObjectAtIndex:tmpPath.row];
-
-        [UIView animateWithDuration:0.3
-            animations:^{
-                [weakSelf.tableView
-                    deleteRowsAtIndexPaths:[NSArray arrayWithObject:tmpPath]
-                          withRowAnimation:UITableViewRowAnimationFade];
-            }
-        completion:^(BOOL finished) {
-            [weakSelf refreshDashboard];
-        }];
     }];
+}
+
+- (void)sendPendingDeclineWithToken:(NSUUID *)token {
+    if (![self.pendingDeclineToken isEqual:token]) {
+        return; // undone, or already sent
+    }
+    Game *invitation = self.pendingDeclineInvitation;
+    NSString *setID = [invitation gameID];
+    self.pendingDeclineInvitation = nil;
+    self.pendingDeclineToken = nil;
+    [self postDeclineForSetID:setID];
+}
+
+/// POSTs Decline now (no undo window). The set id stays hidden from refreshes
+/// and is waited for by an account switch until the reply. F4: on failure,
+/// Retry re-POSTs at once only when the request certainly never left;
+/// refusals and unknown outcomes are OK-only (the refresh shows server truth).
+- (void)postDeclineForSetID:(NSString *)setID {
+    [self.sendingDeclineSetIDs addObject:setID];
+    __weak typeof(self) weakSelf = self;
+    [self sendInvitationReplyForSetID:setID
+                              command:@"Decline"
+                           completion:^(NSString *errorText, BOOL canRetry) {
+        __strong typeof(weakSelf) s = weakSelf;
+        if (!s) return;
+        [s declineFinishedForSetID:setID];
+        [s refreshDashboard]; // server truth: a failed decline brings the row back
+        if (errorText) {
+            [PenteAlert showWithTitle:NSLocalizedString(@"Couldn't decline invitation", nil)
+                              message:errorText
+                    cancelButtonTitle:NSLocalizedString(@"OK", nil)
+                    otherButtonTitles:canRetry ? @[ NSLocalizedString(@"Retry", nil) ] : nil
+                              handler:^(NSInteger buttonIndex) {
+                                  if (buttonIndex == 1) {
+                                      [weakSelf postDeclineForSetID:setID];
+                                  }
+                              }];
+        }
+    }];
+}
+
+/// A decline POST has its reply: stop hiding the set id (the refresh that
+/// follows shows server truth) and release anyone waiting (account switch,
+/// background task) once nothing is in flight.
+- (void)declineFinishedForSetID:(NSString *)setID {
+    [self.sendingDeclineSetIDs removeObject:setID];
+    if (self.sendingDeclineSetIDs.count == 0 && self.afterDeclinesSent.count > 0) {
+        NSArray<dispatch_block_t> *waiting = [self.afterDeclinesSent copy];
+        [self.afterDeclinesSent removeAllObjects];
+        for (dispatch_block_t block in waiting) block();
+    }
+}
+
+- (NSMutableArray *)invitationsExcludingPendingDecline:(NSArray *)invitations {
+    NSMutableArray *result = [invitations mutableCopy] ?: [NSMutableArray array];
+    NSMutableSet<NSString *> *hidden = [self.sendingDeclineSetIDs mutableCopy] ?: [NSMutableSet set];
+    if (self.pendingDeclineInvitation.gameID) {
+        [hidden addObject:self.pendingDeclineInvitation.gameID];
+    }
+    if (hidden.count > 0) {
+        [result filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(Game *g, NSDictionary *bindings) {
+                    return ![hidden containsObject:g.gameID];
+                }]];
+    }
+    return result;
 }
 
 - (void)cancelInvitation:(UIButton *)sender {
@@ -2746,7 +3032,7 @@ array, and add a new row to the table view
                                                     message:message];
                                   return;
                               }
-                              // rejectInvitation: reads the selected row, so
+                              // declineSelectedInvitationNow reads the selected row, so
                               // only decline if it is still the same one.
                               NSIndexPath *current =
                                   strongSelf.selectedInvitationIndexPath;
@@ -2759,7 +3045,7 @@ array, and add a new row to the table view
                                       isEqualToString:opponent]) {
                                   return;
                               }
-                              [strongSelf rejectInvitation:nil];
+                              [strongSelf declineSelectedInvitationNow];
                             }];
                    }];
 }
@@ -3652,7 +3938,7 @@ array, and add a new row to the table view
               collapsed:sentInvitationsCollapsed
                  setter:^(NSMutableArray *items) { [self.player setSentInvitations:items]; }];
     [self updateSection:INVITATIONSSECTION
-               newItems:[dashboard.invitations mutableCopy]
+               newItems:[self invitationsExcludingPendingDecline:dashboard.invitations]
                oldItems:[self.player invitations]
               collapsed:invitationsReceivedCollapsed
                  setter:^(NSMutableArray *items) { [self.player setInvitations:items]; }];
@@ -3833,6 +4119,7 @@ array, and add a new row to the table view
     // F3: snapshot before the arms below; openBoardForGameID: may set the
     // property in this same pass, and that must not trigger the follow-up now.
     NSString *gameIDToRecheck = self.notificationGameIDAfterRefresh;
+    BOOL openAcceptedAfterRefresh = self.openAcceptedGameAfterRefresh;
     PenteNavigationViewController *navController =
         (PenteNavigationViewController *)self.navigationController;
     if (navController.receivedNotification) {
@@ -4036,6 +4323,9 @@ array, and add a new row to the table view
     [navController setReceivedNotification:nil];
     if (gameIDToRecheck) {
         [self openBoardForGameID:gameIDToRecheck];
+    }
+    if (openAcceptedAfterRefresh) {
+        [self openAcceptedGame];
     }
     [[UNUserNotificationCenter currentNotificationCenter]
         removeAllPendingNotificationRequests];

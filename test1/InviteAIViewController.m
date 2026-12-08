@@ -9,6 +9,7 @@
 #import "InviteAIViewController.h"
 #import "PenteAlert.h"
 #import "PenteNavigationViewController.h"
+#import "penteLive-Swift.h"
 #import <QuartzCore/QuartzCore.h>
 
 #define IS_IPHONE_5                                                            \
@@ -372,8 +373,9 @@ array, and add a new row to the table view
     [request setTimeoutInterval:7.0];
     [PenteHTTPClient sendRequest:request completion:^(NSData *responseData, NSURLResponse *response, NSError *error) {
         NSString *dashboardString =
-            [[NSString alloc] initWithData:responseData
-                                  encoding:NSUTF8StringEncoding];
+            responseData ? [[NSString alloc] initWithData:responseData
+                                                 encoding:NSUTF8StringEncoding]
+                         : @"";
 
         [spinner stopAnimating];
         NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
@@ -382,13 +384,16 @@ array, and add a new row to the table view
         [defaults setObject:opponentCell.detailTextLabel.text
                      forKey:@"lastInvitedAIdifficulty"];
 
-        if (error) {
-            [PenteAlert showWithTitle:NSLocalizedString(@"Error", nil)
-                              message:[NSString stringWithFormat:
-                                                    NSLocalizedString(
-                                                        @"Reason: %@", nil),
-                                                    error.localizedDescription]
-                    cancelButtonTitle:@"OK"];
+        if (error && ![PenteErrors isHTTPStatusError:error response:response]) {
+            // X4: no Retry here: after a timeout the invitation may already exist.
+            [PenteAlert showWithTitle:NSLocalizedString(@"Invitation not sent", nil)
+                              message:[PenteErrors wasCertainlyNotSent:error]
+                                          ? [PenteErrors messageFor:error]
+                                          : NSLocalizedString(@"pente.org did not answer in time. "
+                                                              @"Check your sent invitations before "
+                                                              @"sending it again.",
+                                                              nil)
+                    cancelButtonTitle:NSLocalizedString(@"OK", nil)];
             return;
         } else if ([dashboardString
                        rangeOfString:
@@ -403,7 +408,16 @@ array, and add a new row to the table view
                                   @"of each game at a time.",
                                   nil)
                 cancelButtonTitle:NSLocalizedString(@"OK", nil)];
-
+        } else if (error || ![PenteErrors isMobileSuccessWithBody:dashboardString
+                                                              url:response.URL]) {
+            [PenteAlert showWithTitle:NSLocalizedString(@"Invitation not sent", nil)
+                              message:[PenteErrors serverFailureTextIn:dashboardString
+                                                                prefix:@"Creating set failed:"]
+                                          ?: NSLocalizedString(@"pente.org could not create "
+                                                               @"this invitation. Please try "
+                                                               @"again.",
+                                                               nil)
+                    cancelButtonTitle:NSLocalizedString(@"OK", nil)];
         } else {
             PenteNavigationViewController *navController =
                 (PenteNavigationViewController *)self.navigationController;

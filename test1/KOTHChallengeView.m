@@ -9,6 +9,7 @@
 #import "KOTHChallengeView.h"
 #import "PenteAlert.h"
 #import "PentePlayer.h"
+#import "penteLive-Swift.h"
 
 @implementation KOTHChallengeView
 @synthesize timeoutCell, restrictionCell;
@@ -290,14 +291,31 @@ NSArray<NSString *> *restrictions;
 
             //        [spinner performSelectorOnMainThread:@selector(stopAnimating)
             //        withObject:nil waitUntilDone:NO];
-            if (error) {
-                [PenteAlert
-                        showWithTitle:NSLocalizedString(@"Error", nil)
-                              message:[NSString stringWithFormat:
-                                                    NSLocalizedString(
-                                                        @"Reason: %@", nil),
-                                                    error.localizedDescription]
-                    cancelButtonTitle:@"OK"];
+            NSString *body = responseData
+                                 ? [[NSString alloc] initWithData:responseData
+                                                         encoding:NSUTF8StringEncoding]
+                                 : @"";
+            if (error && ![PenteErrors isHTTPStatusError:error response:response]) {
+                // X4: no Retry here: the popover closes either way, and after a
+                // timeout the challenge may already exist.
+                [PenteAlert showWithTitle:NSLocalizedString(@"Invitation not sent", nil)
+                                  message:[PenteErrors wasCertainlyNotSent:error]
+                                              ? [PenteErrors messageFor:error]
+                                              : NSLocalizedString(@"pente.org did not answer in time. "
+                                                                  @"Check your sent invitations before "
+                                                                  @"sending it again.",
+                                                                  nil)
+                        cancelButtonTitle:NSLocalizedString(@"OK", nil)];
+            } else if (error || ![PenteErrors isMobileSuccessWithBody:body url:response.URL]) {
+                // X4: KotH limits and other refusals used to look like success.
+                [PenteAlert showWithTitle:NSLocalizedString(@"Invitation not sent", nil)
+                                  message:[PenteErrors serverFailureTextIn:body
+                                                                    prefix:@"Creating set failed:"]
+                                              ?: NSLocalizedString(@"pente.org could not create "
+                                                                   @"this invitation. Please try "
+                                                                   @"again.",
+                                                                   nil)
+                        cancelButtonTitle:NSLocalizedString(@"OK", nil)];
             } else {
                 if ([invitee isEqualToString:@""]) {
                     long openInvitationsLimit =
