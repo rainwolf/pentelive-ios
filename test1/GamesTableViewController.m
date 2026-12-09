@@ -67,6 +67,37 @@
 static const NSTimeInterval kDeclineUndoSeconds = 5.0;
 static const NSTimeInterval kAcceptBannerSeconds = 6.0; // long enough to reach "Open"
 
+// V1: unread.png and the {white,black}Stone.png row icons are opaque PNGs (a
+// white/grey square around the dot or stone), which showed as a bright gutter
+// on dark rows. Draw them clipped to their circle so the row colour shows
+// through. Circle bounds are measured from the PNGs, as fractions of the side.
+static UIImage *PenteCircleRowIcon(NSString *name) {
+    static NSCache<NSString *, UIImage *> *cache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cache = [[NSCache alloc] init]; });
+    UIImage *clipped = [cache objectForKey:name];
+    if (clipped) return clipped;
+    UIImage *image = [UIImage imageNamed:name];
+    if (!image) return nil;
+    BOOL isUnread = [name hasPrefix:@"unread"];
+    CGFloat side = image.size.width;
+    CGFloat centerX = side * (isUnread ? 22.5 / 44.0 : 42.5 / 86.0);
+    CGFloat centerY = side * (isUnread ? 20.5 / 44.0 : 42.5 / 86.0);
+    CGFloat radius = side * (isUnread ? 6.5 / 44.0 : 30.5 / 86.0);
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = image.scale;
+    format.opaque = NO;
+    UIGraphicsImageRenderer *renderer =
+        [[UIGraphicsImageRenderer alloc] initWithSize:image.size format:format];
+    clipped = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(centerX - radius, centerY - radius,
+                                                           2 * radius, 2 * radius)] addClip];
+        [image drawAtPoint:CGPointZero];
+    }];
+    [cache setObject:clipped forKey:name];
+    return clipped;
+}
+
 @implementation GamesTableViewController
 @synthesize player;
 @synthesize selectedGame;
@@ -990,7 +1021,7 @@ CGFloat bottomOffset = 0;
                       initWithStyle:UITableViewCellStyleSubtitle
                     reuseIdentifier:CellWithUnreadImageIdentifier];
             }
-            imgV = [UIImage imageNamed:@"unread.png"];
+            imgV = PenteCircleRowIcon(@"unread.png");
             cell.backgroundColor = [PenteColors rowHighlight];
         } else {
             NSString *opponent = [message author];
@@ -1155,8 +1186,8 @@ CGFloat bottomOffset = 0;
             cell.imageView.image = imgV;
         } else {
             cell.imageView.image =
-                [UIImage imageNamed:[NSString stringWithFormat:@"%@Stone.png",
-                                                               [game myColor]]];
+                PenteCircleRowIcon([NSString stringWithFormat:@"%@Stone.png",
+                                                              [game myColor]]);
         }
         if ([[game ratedNot] containsString:@"Tournament"]) {
             cell.backgroundColor = [PenteColors rowHighlight];
@@ -1377,8 +1408,8 @@ CGFloat bottomOffset = 0;
             [cell setNeedsDisplay];
         } else {
             cell.imageView.image =
-                [UIImage imageNamed:[NSString stringWithFormat:@"%@Stone.png",
-                                                               [game myColor]]];
+                PenteCircleRowIcon([NSString stringWithFormat:@"%@Stone.png",
+                                                              [game myColor]]);
         }
         if ([[game ratedNot] containsString:@"Tournament"]) {
             cell.backgroundColor = [PenteColors rowHighlight];
