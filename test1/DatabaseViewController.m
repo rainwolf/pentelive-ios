@@ -166,8 +166,11 @@
     [aiButton setTitleColor:[UIColor systemBlueColor] forState:UIControlStateNormal];
     //    [aiButton setTitle:NSLocalizedString(@"  search  ",nil)
     //    forState:UIControlStateNormal];
-    [aiButton setImage:[UIImage imageNamed:@"computer"]
+    // V3: black outline icon; template + labelColor so it shows in dark mode.
+    [aiButton setImage:[[UIImage imageNamed:@"computer"]
+                           imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
               forState:UIControlStateNormal];
+    aiButton.tintColor = [UIColor labelColor];
     [aiButton addTarget:self
                   action:@selector(askAI:)
         forControlEvents:UIControlEventTouchUpInside];

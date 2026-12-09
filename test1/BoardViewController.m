@@ -210,15 +210,19 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
     rect.size.width = rect.size.height;
     rect.origin.x = board.frame.size.width - rect.size.width - 10;
     [lockButton setTitle:nil forState:UIControlStateNormal];
+    // V3: black outline icon; template + labelColor so it shows in dark mode.
+    lockButton.tintColor = [UIColor labelColor];
     [lockButton setFrame:rect];
     [lockButton addTarget:self
                    action:@selector(toggleBoardLock:)
          forControlEvents:UIControlEventTouchUpInside];
     if ([[NSUserDefaults standardUserDefaults] boolForKey:@"notBack2Dash"]) {
-        [lockButton setImage:[UIImage imageNamed:@"lock.png"]
+        [lockButton setImage:[[UIImage imageNamed:@"lock.png"]
+                       imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
                     forState:UIControlStateNormal];
     } else {
-        [lockButton setImage:[UIImage imageNamed:@"unlock.png"]
+        [lockButton setImage:[[UIImage imageNamed:@"unlock.png"]
+                       imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
                     forState:UIControlStateNormal];
     }
     [self.view addSubview:lockButton];
@@ -4379,12 +4383,14 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
     BOOL locked =
         [[NSUserDefaults standardUserDefaults] boolForKey:@"notBack2Dash"];
     if (locked) {
-        [button setImage:[UIImage imageNamed:@"unlock.png"]
+        [button setImage:[[UIImage imageNamed:@"unlock.png"]
+                       imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
                 forState:UIControlStateNormal];
         [[NSUserDefaults standardUserDefaults] setBool:NO
                                                 forKey:@"notBack2Dash"];
     } else {
-        [button setImage:[UIImage imageNamed:@"lock.png"]
+        [button setImage:[[UIImage imageNamed:@"lock.png"]
+                       imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
                 forState:UIControlStateNormal];
         [[NSUserDefaults standardUserDefaults] setBool:YES
                                                 forKey:@"notBack2Dash"];
