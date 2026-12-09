@@ -49,9 +49,13 @@ import Foundation
         inviteText.isEmpty ? nil : "message: \(inviteText)"
     }
 
+    /// "deleteAccountGroup" is the Key of the group holding the Delete account
+    /// row and its footer (MoreSettings.plist): hiding the group hides the
+    /// footer with the row (InAppSettingsKit skips a hidden group's section).
     @objc static func settingsHiddenKeys(loggedIn: Bool, subscriber: Bool, isKid: Bool) -> Set<String> {
         guard loggedIn else {
-            return ["SubscribeButton", "StoreButton", "blockedPlayersButton", "kidAccountsButton", "deleteAccountButton"]
+            return ["SubscribeButton", "StoreButton", "blockedPlayersButton", "kidAccountsButton", "deleteAccountButton",
+                    "deleteAccountGroup"]
         }
         var keys: Set<String> = subscriber
             ? ["SubscribeButton", "SignUpButton", "SignUpLabel", "personalizeAds"]
@@ -60,6 +64,7 @@ import Foundation
             keys.insert("kidAccountsButton")
             // X29 / Q2: kid sessions don't get the self-service delete link.
             keys.insert("deleteAccountButton")
+            keys.insert("deleteAccountGroup")
         }
         return keys
     }

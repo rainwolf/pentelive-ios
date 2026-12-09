@@ -228,6 +228,7 @@ static NSString *PenteHexStringForColor(UIColor *color) {
     // known (LinkPolicy treats "not loaded yet" as kid).
     if ([LinkPolicy shouldTreatAsKid]) {
         [hidden addObject:@"deleteAccountButton"];
+        [hidden addObject:@"deleteAccountGroup"]; // and its footer
     }
     self.hiddenKeys = hidden;
     [self setShowCreditsFooter:YES];
