@@ -2324,10 +2324,14 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                     [body containsString:@"Selected"])));
              if (rejected) {
                  [strongSelf->submitButton setEnabled:YES];
+                 // The refusal arrives as MoveServlet's HTML error page: show
+                 // only the server's reason from it.
+                 NSString *reason =
+                     [PenteErrors serverFailureTextIn:body prefix:@"Error:"] ?: body;
                  [PenteAlert
                          showWithTitle:NSLocalizedString(@"Move rejected", nil)
-                               message:body.length
-                                           ? body
+                               message:reason.length
+                                           ? reason
                                            : NSLocalizedString(
                                                  @"Renju move rejected.", nil)
                      cancelButtonTitle:@"OK"];
@@ -2342,6 +2346,17 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                                                @"pente.org could not accept this move. "
                                                @"Reload the game and try again.",
                                                nil)
+                         cancelButtonTitle:NSLocalizedString(@"OK", nil)];
+                 return;
+             }
+             // X10: MoveServlet refuses with HTTP 200 and an error page (e.g.
+             // "Invalid game, game not active." when the game ended meanwhile);
+             // only a redirect to the empty page means the move was stored.
+             NSString *refusal = [PenteErrors tbMoveRefusalWithBody:body url:response.URL];
+             if (refusal) {
+                 [strongSelf->submitButton setEnabled:YES];
+                 [PenteAlert showWithTitle:NSLocalizedString(@"Move not sent", nil)
+                                   message:refusal
                          cancelButtonTitle:NSLocalizedString(@"OK", nil)];
                  return;
              }

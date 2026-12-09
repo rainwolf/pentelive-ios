@@ -52,6 +52,19 @@ import Foundation
         return (body ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// Refusal text for a turn-based move reply (MoveServlet, `mobile=`), or nil
+    /// if the server took the move. MoveServlet answers a stored move with a
+    /// redirect to the empty /gameServer/mobile/empty.jsp; every refusal is
+    /// HTTP 200 with its error page ("Error: <reason>"), and an expired session
+    /// gets the login page. The server's reason is shown as is; a page without
+    /// one gets the generic text.
+    @objc static func tbMoveRefusal(body: String?, url: URL?) -> String? {
+        if isMobileSuccess(body: body, url: url) { return nil }
+        return serverFailureText(in: body, prefix: "Error:")
+            ?? NSLocalizedString("pente.org could not accept this move. Reload the game and try again.",
+                                 comment: "")
+    }
+
     /// The server's own failure text after `prefix` ("Creating set failed:",
     /// "Reply Invitation failed:"), up to the next tag, trimmed. nil if absent or empty.
     @objc static func serverFailureText(in html: String?, prefix: String) -> String? {

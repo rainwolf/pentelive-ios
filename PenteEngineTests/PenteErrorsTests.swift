@@ -70,6 +70,27 @@ final class PenteErrorsTests: XCTestCase {
         XCTAssertFalse(PenteErrors.isMobileSuccess(body: "<html>Creating set failed: x</html>", url: url))
     }
 
+    func testTbMoveAcceptedByRedirectToEmptyPage() {
+        let url = URL(string: "https://www.pente.org/gameServer/mobile/empty.jsp")
+        XCTAssertNil(PenteErrors.tbMoveRefusal(body: "", url: url))
+    }
+
+    func testTbMoveRefusedWithServerReason() {
+        // MoveServlet.handleError forwards to tb/error.jsp: HTTP 200, full page.
+        let url = URL(string: "https://www.pente.org/gameServer/tb/game?command=move&mobile=&gid=1&moves=5")
+        let html = "<html><head><title>Pente.org » error\n</title></head><body><div class=\"pagebody\">"
+            + "<td valign=\"top\" width=\"100%\">\n\nError: Invalid game, game not active.\n\n<br>\n\n</td>"
+            + "</div></body></html>"
+        XCTAssertEqual(PenteErrors.tbMoveRefusal(body: html, url: url), "Invalid game, game not active.")
+    }
+
+    func testTbMoveRefusedWithoutReason() {
+        // e.g. an expired session answered with the login page.
+        let url = URL(string: "https://www.pente.org/gameServer/login.jsp")
+        XCTAssertEqual(PenteErrors.tbMoveRefusal(body: "<html>login</html>", url: url),
+                       "pente.org could not accept this move. Reload the game and try again.")
+    }
+
     func testServerFailureText() {
         let html = "<b><font color=\"#8b0000\">\n            Creating set failed: Player is ignoring your invitations.\n         </font></b>"
         XCTAssertEqual(PenteErrors.serverFailureText(in: html, prefix: "Creating set failed:"),
