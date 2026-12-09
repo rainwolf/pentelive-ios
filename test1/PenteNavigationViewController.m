@@ -91,11 +91,14 @@
     //    request.testDevices = [NSArray arrayWithObjects:kGADSimulatorID, nil];
     //    [bannerView loadRequest:request];
 
-    // V4: system bar appearance (Liquid Glass on iOS 26), brand through tint.
-    // Stays non-translucent: the board screens lay out by frame math that
-    // assumes content starts below the bar.
+    // V4: opaque system bar, brand through tint. Opaque, not the default
+    // background: with the bar non-translucent, the default (glass/transparent)
+    // background showed the black window behind it, hiding the black title.
+    // configureWithOpaqueBackground uses systemBackgroundColor, so the title is
+    // readable in light and dark mode. Stays non-translucent: the board
+    // screens lay out by frame math that assumes content starts below the bar.
     UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
-    [appearance configureWithDefaultBackground];
+    [appearance configureWithOpaqueBackground];
     [self.navigationBar setStandardAppearance:appearance];
     [self.navigationBar setCompactAppearance:appearance];
     [self.navigationBar setScrollEdgeAppearance:appearance];

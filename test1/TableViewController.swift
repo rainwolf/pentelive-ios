@@ -10,6 +10,7 @@ import UIKit
 
 class TableNavigationBar: UINavigationBar {
     override func layoutSubviews() {
+        tintBarButtonItems()
         super.layoutSubviews()
 
 //        for view in  {
@@ -17,6 +18,28 @@ class TableNavigationBar: UINavigationBar {
 //                view.layoutMargins = .zero
 //            }
 //        }
+    }
+
+    /// V4: on iOS 26 the glass bar buttons ignore the bar's tintColor (and the
+    /// UIBarButtonItem appearance proxy); only an item's own tintColor colours
+    /// its glyph. Give every item without its own tint the brand green. Runs on
+    /// each layout, so items a screen adds later are covered too. Earlier iOS
+    /// versions still follow the bar's tintColor.
+    private func tintBarButtonItems() {
+        guard #available(iOS 26.0, *) else { return }
+        for navItem in items ?? [] {
+            // The back button is drawn from the previous item's backBarButtonItem;
+            // give that item an explicit, untitled one so it can carry the tint
+            // too (untitled keeps the chevron-only look of the implicit one).
+            if navItem !== topItem, navItem.backBarButtonItem == nil {
+                navItem.backBarButtonItem = UIBarButtonItem(title: nil, style: .plain, target: nil, action: nil)
+            }
+            let barItems = (navItem.leftBarButtonItems ?? []) + (navItem.rightBarButtonItems ?? [])
+                + [navItem.backBarButtonItem].compactMap { $0 }
+            for item in barItems where item.tintColor == nil {
+                item.tintColor = PenteColors.brandGreen
+            }
+        }
     }
 }
 
