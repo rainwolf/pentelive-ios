@@ -11,6 +11,7 @@
 #import "PenteNavigationViewController.h"
 #import "penteLive-Swift.h"
 #import "PenteBanner.h"
+#import "GamesTableViewController.h"
 
 @interface PlayerTableViewCell : UITableViewCell {
     UILabel *ratingLabel;
@@ -306,7 +307,7 @@ CGFloat bottomOffst = 0;
             if (imgV != nil) {
                 cell.imageView.image = imgV;
             } else {
-                cell.imageView.image = [UIImage imageNamed:@"unread.png"];
+                cell.imageView.image = PenteCircleRowIcon(@"unread.png");
             }
         } else {
             cell = (PlayerTableViewCell *)[tableView

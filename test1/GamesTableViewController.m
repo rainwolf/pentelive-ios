@@ -71,7 +71,7 @@ static const NSTimeInterval kAcceptBannerSeconds = 6.0; // long enough to reach 
 // white/grey square around the dot or stone), which showed as a bright gutter
 // on dark rows. Draw them clipped to their circle so the row colour shows
 // through. Circle bounds are measured from the PNGs, as fractions of the side.
-static UIImage *PenteCircleRowIcon(NSString *name) {
+UIImage *PenteCircleRowIcon(NSString *name) {
     static NSCache<NSString *, UIImage *> *cache;
     static dispatch_once_t once;
     dispatch_once(&once, ^{ cache = [[NSCache alloc] init]; });

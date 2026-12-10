@@ -17,6 +17,9 @@
 #import "SettingsViewController.h"
 #import "PentePopover.h"
 
+// Row icon PNG drawn clipped to its circle (no opaque square on dark rows).
+UIKIT_EXTERN UIImage *PenteCircleRowIcon(NSString *name);
+
 @interface GameTableViewCell : UITableViewCell {
     UILabel *ratingLabel;
 }
