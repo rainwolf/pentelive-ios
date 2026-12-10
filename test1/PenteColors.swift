@@ -33,6 +33,14 @@ import UIKit
             : UIColor(red: 0.698, green: 0.133, blue: 0.133, alpha: 1)
     }
 
+    /// Plain blue button text: pure blue on light, a lighter blue on dark
+    /// (pure blue on black is 2.4:1; this is about 7:1).
+    @objc static let actionBlue = UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0x5C / 255.0, green: 0x9D / 255.0, blue: 0xFF / 255.0, alpha: 1)
+            : UIColor.blue
+    }
+
     /// Beginner invitation rows: the old pale lime in light mode, dark olive in dark mode.
     @objc static let beginnerHighlight = UIColor { traits in
         traits.userInterfaceStyle == .dark

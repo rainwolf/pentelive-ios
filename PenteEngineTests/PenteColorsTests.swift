@@ -43,4 +43,9 @@ final class PenteColorsTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(PenteColors.contrastRatio(colour.resolvedColor(with: light), .white), 4.5)
         }
     }
+
+    func testActionBlueReadableOnBothBackgrounds() {
+        XCTAssertGreaterThanOrEqual(PenteColors.contrastRatio(PenteColors.actionBlue.resolvedColor(with: dark), .black), 4.5)
+        XCTAssertEqual(PenteColors.actionBlue.resolvedColor(with: light), UIColor.blue)
+    }
 }

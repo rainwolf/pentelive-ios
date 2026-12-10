@@ -20,10 +20,13 @@ class LivePlayer: NSObject {
         self.name = name
     }
     
-    func getNameString() -> NSAttributedString {
+    /// `readable`: adapt the paid name colour for the system background (dark mode);
+    /// pass false where the row has its own fixed light background (table rows).
+    func getNameString(readable: Bool = true) -> NSAttributedString {
         let text = NSMutableAttributedString(string: name)
         if subscriber {
-            text.addAttribute(NSAttributedString.Key.foregroundColor, value: color as Any, range: NSRange(location: 0, length: name.count))
+            let nameColor: UIColor? = (readable && color != nil) ? PenteColors.readableNameColor(color!) : color
+            text.addAttribute(NSAttributedString.Key.foregroundColor, value: nameColor as Any, range: NSRange(location: 0, length: name.count))
             text.addAttribute(NSAttributedString.Key.font, value: UIFont(name: "HelveticaNeue-Bold", size: 17)!, range: NSRange(location: 0, length: name.count))
         } else {
             text.addAttribute(NSAttributedString.Key.font, value: UIFont(name: "HelveticaNeue", size: 17)!, range: NSRange(location: 0, length: name.count))
@@ -684,9 +687,9 @@ class Table: NSObject {
     
     func makeFontBlackIfNeeded(seat: Int) -> NSAttributedString {
         if seats[seat]!.subscriber {
-            return (seats[seat]?.getNameString())!
+            return (seats[seat]?.getNameString(readable: false))!
         } else {
-            let str = NSMutableAttributedString(attributedString: (seats[seat]?.getNameString())!)
+            let str = NSMutableAttributedString(attributedString: (seats[seat]?.getNameString(readable: false))!)
             str.addAttribute(.foregroundColor, value: UIColor.black, range: NSMakeRange(0, (seats[seat]?.name.count)!))
             return str
         }
@@ -740,11 +743,11 @@ class Table: NSObject {
         for player in players.values {
             if !amIseated(i: player.name) {
                 if !player.subscriber {
-                    let nameStr = NSMutableAttributedString(attributedString: player.getNameString())
+                    let nameStr = NSMutableAttributedString(attributedString: player.getNameString(readable: false))
                     nameStr.addAttribute(.foregroundColor, value: UIColor.black, range: NSMakeRange(0, player.name.count))
                     subtitleString.append(nameStr)
                 } else {
-                    subtitleString.append(player.getNameString())
+                    subtitleString.append(player.getNameString(readable: false))
                 }
                 subtitleString.append(NSAttributedString(string: ", "))
             }
