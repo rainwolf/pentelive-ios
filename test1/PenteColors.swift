@@ -17,6 +17,22 @@ import UIKit
             : UIColor(red: 222.0 / 256, green: 236.0 / 256, blue: 222.0 / 256, alpha: 1)
     }
 
+    /// Accept-style action text: the old dark green on light, brand light green on dark
+    /// (about 10:1 on black; the old colour was 1.5:1).
+    @objc static let acceptGreen = UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0x81 / 255.0, green: 0xC7 / 255.0, blue: 0x84 / 255.0, alpha: 1)
+            : UIColor(red: 0, green: 0.259, blue: 0.145, alpha: 1)
+    }
+
+    /// Decline-style action text: the old firebrick on light, a light red on dark
+    /// (about 8:1 on black; the old colour was 3.1:1).
+    @objc static let declineRed = UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 1, green: 0x6B / 255.0, blue: 0x6B / 255.0, alpha: 1)
+            : UIColor(red: 0.698, green: 0.133, blue: 0.133, alpha: 1)
+    }
+
     /// Beginner invitation rows: the old pale lime in light mode, dark olive in dark mode.
     @objc static let beginnerHighlight = UIColor { traits in
         traits.userInterfaceStyle == .dark

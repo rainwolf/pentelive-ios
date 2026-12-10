@@ -36,4 +36,11 @@ final class PenteColorsTests: XCTestCase {
         XCTAssertLessThan(PenteColors.relativeLuminance(PenteColors.rowHighlight.resolvedColor(with: dark)), 0.1)
         XCTAssertLessThan(PenteColors.relativeLuminance(PenteColors.beginnerHighlight.resolvedColor(with: dark)), 0.1)
     }
+
+    func testActionColoursReadableOnBothBackgrounds() {
+        for colour in [PenteColors.acceptGreen, PenteColors.declineRed] {
+            XCTAssertGreaterThanOrEqual(PenteColors.contrastRatio(colour.resolvedColor(with: dark), .black), 4.5)
+            XCTAssertGreaterThanOrEqual(PenteColors.contrastRatio(colour.resolvedColor(with: light), .white), 4.5)
+        }
+    }
 }

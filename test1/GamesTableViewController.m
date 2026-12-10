@@ -2912,10 +2912,7 @@ array, and add a new row to the table view
     acceptButton = [UIButton buttonWithType:UIButtonTypeCustom];
     acceptButton.backgroundColor = [UIColor clearColor];
     acceptButton.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-    [acceptButton setTitleColor:[UIColor colorWithRed:0
-                                                green:0.259
-                                                 blue:0.145
-                                                alpha:1]
+    [acceptButton setTitleColor:[PenteColors acceptGreen]
                        forState:UIControlStateNormal];
     [acceptButton setTitle:NSLocalizedString(@"accept", nil)
                   forState:UIControlStateNormal];
@@ -2926,10 +2923,7 @@ array, and add a new row to the table view
     rejectButton = [UIButton buttonWithType:UIButtonTypeCustom];
     rejectButton.backgroundColor = [UIColor clearColor];
     rejectButton.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-    [rejectButton setTitleColor:[UIColor colorWithRed:0.698
-                                                green:0.133
-                                                 blue:0.133
-                                                alpha:1]
+    [rejectButton setTitleColor:[PenteColors declineRed]
                        forState:UIControlStateNormal];
     [rejectButton setTitle:NSLocalizedString(@"decline", nil)
                   forState:UIControlStateNormal];
@@ -3254,10 +3248,7 @@ array, and add a new row to the table view
     acceptButton = [UIButton buttonWithType:UIButtonTypeCustom];
     acceptButton.backgroundColor = [UIColor clearColor];
     acceptButton.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-    [acceptButton setTitleColor:[UIColor colorWithRed:0
-                                                green:0.259
-                                                 blue:0.145
-                                                alpha:1]
+    [acceptButton setTitleColor:[PenteColors acceptGreen]
                        forState:UIControlStateNormal];
     [acceptButton setTitle:NSLocalizedString(@"accept", nil)
                   forState:UIControlStateNormal];
