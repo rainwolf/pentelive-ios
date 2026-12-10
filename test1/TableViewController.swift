@@ -743,6 +743,8 @@ class TableViewController: UIViewController, UITextFieldDelegate, UIGestureRecog
     func setDrawArmed(_ armed: Bool) {
         drawArmed = armed
         renjuDrawButton.backgroundColor = armed ? UIColor.systemGreen : UIColor.clear
+        // Black on systemGreen is ~9-10:1 in both modes; the unarmed blue is too faint on green.
+        renjuDrawButton.setTitleColor(armed ? UIColor.black : PenteColors.actionBlue, for: .normal)
     }
 
     // Live, post-opening renju position where it is my move: PASS/DRAW? are meaningful.
