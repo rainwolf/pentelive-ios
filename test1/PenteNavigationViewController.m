@@ -91,18 +91,18 @@
     //    request.testDevices = [NSArray arrayWithObjects:kGADSimulatorID, nil];
     //    [bannerView loadRequest:request];
 
-    if (@available(iOS 13.0, *)) {
-        UINavigationBarAppearance *appearance =
-            [[UINavigationBarAppearance alloc] init];
-        [appearance configureWithOpaqueBackground];
-        [appearance setBackgroundColor:[UIColor grayColor]];
-        [self.navigationBar setStandardAppearance:appearance];
-        [self.navigationBar
-            setScrollEdgeAppearance:self.navigationBar.standardAppearance];
-    } else {
-        // Fallback on earlier versions
-        self.navigationBar.tintColor = [UIColor grayColor];
-    }
+    // V4: opaque system bar, brand through tint. Opaque, not the default
+    // background: with the bar non-translucent, the default (glass/transparent)
+    // background showed the black window behind it, hiding the black title.
+    // configureWithOpaqueBackground uses systemBackgroundColor, so the title is
+    // readable in light and dark mode. Stays non-translucent: the board
+    // screens lay out by frame math that assumes content starts below the bar.
+    UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
+    [appearance configureWithOpaqueBackground];
+    [self.navigationBar setStandardAppearance:appearance];
+    [self.navigationBar setCompactAppearance:appearance];
+    [self.navigationBar setScrollEdgeAppearance:appearance];
+    self.navigationBar.tintColor = [PenteColors brandGreen];
     [self.navigationBar setTranslucent:NO];
 }
 

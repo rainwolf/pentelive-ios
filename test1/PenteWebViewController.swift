@@ -17,7 +17,7 @@ class PenteWebViewController: UIViewController, WKNavigationDelegate {
     let digits = CharacterSet(charactersIn: "0123456789")
 
     private let request: URLRequest
-    private let webView = WKWebView(frame: .zero, configuration: PenteWebViewController.makeConfiguration())
+    private let webView: WKWebView
     private let progressView = UIProgressView(progressViewStyle: .default)
     private var observations: [NSKeyValueObservation] = []
 
@@ -27,15 +27,35 @@ class PenteWebViewController: UIViewController, WKNavigationDelegate {
     private lazy var stopItem = UIBarButtonItem(barButtonSystemItem: .stop, target: self, action: #selector(stopLoading))
 
     /// Tags the user agent so pente.org serves its mobile layout to this web view.
-    static func makeConfiguration() -> WKWebViewConfiguration {
+    static func makeConfiguration(ephemeral: Bool = false) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.applicationNameForUserAgent = "Mobile/15E148 penteLive-iOS"
+        if ephemeral { configuration.websiteDataStore = .nonPersistent() }
         return configuration
     }
 
-    @objc init(address: String) {
-        request = URLRequest(url: URL(string: address)!)
+    @objc convenience init(address: String) {
+        self.init(request: URLRequest(url: URL(string: address)!), ephemeral: false)
+    }
+
+    init(request: URLRequest, ephemeral: Bool) {
+        self.request = request
+        webView = WKWebView(frame: .zero, configuration: PenteWebViewController.makeConfiguration(ephemeral: ephemeral))
         super.init(nibName: nil, bundle: nil)
+    }
+
+    /// X29: opens `address` with a form POST of `fields` in a fresh, non-persistent
+    /// website data store. Credentials go in the body, never in the URL, and no
+    /// earlier web session (possibly another account) can take precedence.
+    @objc(postingFormTo:fields:)
+    static func postingForm(to address: String, fields: [String: String]) -> PenteWebViewController {
+        let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        func encode(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: unreserved) ?? "" }
+        var request = URLRequest(url: URL(string: address)!)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data(fields.map { "\(encode($0.key))=\(encode($0.value))" }.joined(separator: "&").utf8)
+        return PenteWebViewController(request: request, ephemeral: true)
     }
 
     @available(*, unavailable)

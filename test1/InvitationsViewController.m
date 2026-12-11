@@ -9,6 +9,8 @@
 #import "InvitationsViewController.h"
 #import "PenteAlert.h"
 #import "PenteNavigationViewController.h"
+#import "PenteBanner.h"
+#import "penteLive-Swift.h"
 #import <QuartzCore/QuartzCore.h>
 
 #define IS_IPHONE_5                                                            \
@@ -593,17 +595,6 @@ array, and add a new row to the table view
         restrictString = @"B";
     }
 
-    if (opponentCell.textField.text.length == 0) {
-        long openInvitationsLimit = [[NSUserDefaults standardUserDefaults]
-            integerForKey:@"openInvitationsLimit"];
-        openInvitationsLimit += 2;
-        [[NSUserDefaults standardUserDefaults]
-            setInteger:openInvitationsLimit
-                forKey:@"openInvitationsLimit"];
-        //            [[NSUserDefaults standardUserDefaults] setInteger: 3
-        //            forKey:@"openInvitationsLimit"];
-    }
-
     //    NSLog(@"kitty hi? %@", opponentCell.textField.text);
     NSString *post = [NSString
         stringWithFormat:@"invitationRestriction=%@&invitee=%@&game=%@&"
@@ -637,24 +628,41 @@ array, and add a new row to the table view
     [request setTimeoutInterval:7.0];
     [PenteHTTPClient sendRequest:request completion:^(NSData *responseData, NSURLResponse *response, NSError *error) {
         NSString *dashboardString =
-            [[NSString alloc] initWithData:responseData
-                                  encoding:NSUTF8StringEncoding];
+            responseData ? [[NSString alloc] initWithData:responseData
+                                                 encoding:NSUTF8StringEncoding]
+                         : @"";
+        NSString *invitee = opponentCell.textField.text;
 
         [spinner stopAnimating];
 
-        if (error) {
-            [PenteAlert showWithTitle:NSLocalizedString(@"Error", nil)
-                              message:[NSString stringWithFormat:
-                                                    NSLocalizedString(
-                                                        @"Reason: %@", nil),
-                                                    error.localizedDescription]
-                    cancelButtonTitle:@"OK"];
+        if (error && [PenteErrors wasCertainlyNotSent:error]) {
+            // X4: the request never reached the server, so Retry is safe.
+            [PenteAlert showWithTitle:NSLocalizedString(@"Invitation not sent", nil)
+                              message:[PenteErrors messageFor:error]
+                    cancelButtonTitle:NSLocalizedString(@"Cancel", nil)
+                    otherButtonTitles:@[ NSLocalizedString(@"Retry", nil) ]
+                              handler:^(NSInteger buttonIndex) {
+                                  if (buttonIndex == 1) {
+                                      [spinner setHidden:NO];
+                                      [spinner startAnimating];
+                                      [self submitInvitation];
+                                  }
+                              }];
+            return;
+        } else if (error && ![PenteErrors isHTTPStatusError:error response:response]) {
+            // X4: timeout or dropped connection: the invitation may exist now.
+            // No Retry (it could create a duplicate); home shows server truth.
+            [PenteAlert showWithTitle:NSLocalizedString(@"Invitation not confirmed", nil)
+                              message:NSLocalizedString(@"pente.org did not answer in time. Check "
+                                                        @"your sent invitations before sending "
+                                                        @"it again.",
+                                                        nil)
+                    cancelButtonTitle:NSLocalizedString(@"OK", nil)];
             return;
         } else if ([dashboardString
                        rangeOfString:[NSString
                                          stringWithFormat:@"Player not found: %@",
-                                                          opponentCell.textField
-                                                              .text]]
+                                                          invitee]]
                        .length != 0) {
             [PenteAlert
                     showWithTitle:NSLocalizedString(@"Error", nil)
@@ -664,8 +672,24 @@ array, and add a new row to the table view
                                       NSLocalizedString(
                                           @"The username %@ does not exist.",
                                           nil),
-                                      opponentCell.textField.text]
+                                      invitee]
                 cancelButtonTitle:NSLocalizedString(@"OK", nil)];
+        } else if (error ||
+                   ![PenteErrors isMobileSuccessWithBody:dashboardString
+                                                     url:response.URL]) {
+            // X4: server refusals (self-invite, ignored, KotH limits, expired
+            // session, any HTTP error status) used to look like success. Show
+            // the server's own text. (error here is an HTTP status error.)
+            NSString *serverText =
+                [PenteErrors serverFailureTextIn:dashboardString
+                                          prefix:@"Creating set failed:"];
+            [PenteAlert showWithTitle:NSLocalizedString(@"Invitation not sent", nil)
+                              message:serverText
+                                          ?: NSLocalizedString(@"pente.org could not create "
+                                                               @"this invitation. Please try "
+                                                               @"again.",
+                                                               nil)
+                    cancelButtonTitle:NSLocalizedString(@"OK", nil)];
         } else {
             PenteNavigationViewController *navController =
                 (PenteNavigationViewController *)self.navigationController;
@@ -673,17 +697,22 @@ array, and add a new row to the table view
             [navController setChallengeCancelled:YES];
 
             NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-            if ([opponentCell.textField.text length] > 0) {
-                NSString *opponent = [opponentCell.textField.text lowercaseString];
+            if ([invitee length] == 0) {
+                // Open-invitation credit, now only after the server accepted it.
+                long openInvitationsLimit =
+                    [defaults integerForKey:@"openInvitationsLimit"];
+                [defaults setInteger:openInvitationsLimit + 2
+                              forKey:@"openInvitationsLimit"];
+            }
+            if ([invitee length] > 0) {
+                NSString *opponent = [invitee lowercaseString];
                 NSMutableArray *invitedHistory =
                     [[defaults objectForKey:@"invitedHistory"] mutableCopy];
                 if (invitedHistory) {
                     int i = 0;
                     for (i = 0; i < [invitedHistory count]; ++i) {
                         if ([[invitedHistory objectAtIndex:i]
-                                localizedCaseInsensitiveCompare:opponentCell
-                                                                    .textField
-                                                                    .text] ==
+                                localizedCaseInsensitiveCompare:invitee] ==
                             NSOrderedDescending)
                             break;
                     }
@@ -707,9 +736,19 @@ array, and add a new row to the table view
                          forKey:@"lastInvitedColor"];
             [defaults setBool:privateSwitch.on forKey:@"lastInvitationPrivate"];
 
-            //        [navController popToRootViewControllerAnimated:YES];
+            NSString *confirmation =
+                [invitee length] > 0
+                    ? [NSString stringWithFormat:NSLocalizedString(@"Invitation sent to %@", nil),
+                                                 invitee]
+                    : NSLocalizedString(@"Open invitation posted", nil);
             [navController popViewControllerAnimated:NO];
-            //        [navController popViewControllerAnimated:YES];
+            [PenteBanner showNotificationInViewController:navController
+                                                    title:confirmation
+                                                 subtitle:nil
+                                                     type:PenteBannerTypeSuccess
+                                                 duration:PenteBannerDurationAutomatic
+                                     canBeDismissedByUser:YES];
+            [NotificationPermission askInContext];
         }
     }];
 }

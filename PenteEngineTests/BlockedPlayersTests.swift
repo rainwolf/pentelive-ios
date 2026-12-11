@@ -43,7 +43,12 @@ final class BlockedPlayersTests: XCTestCase {
             let nameRange = NSRange(location: 0, length: "graviton".count)
             let a = got.attributes(at: 0, effectiveRange: nil), b = want.attributes(at: 0, effectiveRange: nil)
             XCTAssertEqual(a[.font] as? UIFont, b[.font] as? UIFont, ctx)
-            XCTAssertEqual(a[.foregroundColor] as? UIColor, b[.foregroundColor] as? UIColor, ctx)
+            // Name colours are dynamic UIColors built per call, so compare what they resolve to in each style.
+            let aColor = a[.foregroundColor] as? UIColor, bColor = b[.foregroundColor] as? UIColor
+            for style in [UIUserInterfaceStyle.light, .dark] {
+                let traits = UITraitCollection(userInterfaceStyle: style)
+                XCTAssertEqual(aColor?.resolvedColor(with: traits), bColor?.resolvedColor(with: traits), ctx)
+            }
             XCTAssertEqual(got.attributedSubstring(from: nameRange).string, "graviton")
             if want.length > "graviton ".count {
                 let ga = got.attribute(.attachment, at: want.length - 1, effectiveRange: nil) as? NSTextAttachment

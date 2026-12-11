@@ -16,9 +16,15 @@
 
 #define development NO
 #define HEADERSTRING                                                           \
-    @"<header><meta name='viewport' content='width=device-width, "             \
-    @"initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, "               \
-    @"user-scalable=no'></header>"
+    @"<!DOCTYPE html><html><head><meta name='viewport' "                       \
+    @"content='width=device-width, initial-scale=1.0'>"                        \
+    @"<meta name='color-scheme' content='light dark'><style>"                  \
+    @":root{color-scheme:light dark}"                                          \
+    @"body{font:-apple-system-body;margin:6px 8px;background:transparent;"     \
+    @"color:CanvasText;-webkit-text-size-adjust:100%}"                         \
+    @"a{color:#2E7D32}"                                                        \
+    @"@media (prefers-color-scheme:dark){a{color:#81C784}}"                    \
+    @"</style></head>"
 #define PERSONALIZEADSKEY @"personalizeAds"
 #define GDPRTERMSKEY @"termsAcceptedGDPR_0"
 

@@ -8,6 +8,7 @@
 
 #import "PentePlayer.h"
 #import <UIKit/UIKit.h>
+#import "penteLive-Swift.h"
 
 // Reads the compile-time `development` macro (PentePlayer.h) so Swift, which
 // can't import the macro, derives the same flag via `developmentEnabled()`.
@@ -131,8 +132,9 @@ BOOL developmentEnabled(void) { return development; }
         [txtStr addAttribute:NSFontAttributeName
                        value:[UIFont fontWithName:@"HelveticaNeue-Bold" size:16]
                        range:NSMakeRange(0, [txtStr length])];
+        // V12: same donor hue, lightness adjusted for the current background.
         [txtStr addAttribute:NSForegroundColorAttributeName
-                       value:nameColor
+                       value:[PenteColors readableNameColor:nameColor]
                        range:NSMakeRange(0, [txtStr length])];
     } else {
         [txtStr addAttribute:NSFontAttributeName
@@ -222,8 +224,9 @@ BOOL developmentEnabled(void) { return development; }
         [txtStr addAttribute:NSFontAttributeName
                        value:[UIFont fontWithName:@"HelveticaNeue-Bold" size:16]
                        range:NSMakeRange(0, [txtStr length])];
+        // V12: same donor hue, lightness adjusted for the current background.
         [txtStr addAttribute:NSForegroundColorAttributeName
-                       value:nameColor
+                       value:[PenteColors readableNameColor:nameColor]
                        range:NSMakeRange(0, [txtStr length])];
     } else {
         [txtStr addAttribute:NSFontAttributeName

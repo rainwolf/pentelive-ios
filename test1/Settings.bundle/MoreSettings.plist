@@ -157,6 +157,24 @@
 			<string>IASKButtonSpecifier</string>
 		</dict>
 		<dict>
+			<key>Key</key>
+			<string>deleteAccountGroup</string>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>FooterText</key>
+			<string>Opens pente.org, where you can confirm deleting your account. Deleting it does not cancel an App Store subscription: cancel that first in the Settings app.</string>
+		</dict>
+		<dict>
+			<key>Key</key>
+			<string>deleteAccountButton</string>
+			<key>Title</key>
+			<string>Delete account</string>
+			<key>IASKTextAlignment</key>
+			<string>IASKUITextAlignmentCenter</string>
+			<key>Type</key>
+			<string>IASKButtonSpecifier</string>
+		</dict>
+		<dict>
 			<key>Type</key>
 			<string>PSGroupSpecifier</string>
 		</dict>

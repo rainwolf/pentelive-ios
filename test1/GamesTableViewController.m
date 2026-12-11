@@ -41,8 +41,62 @@
 #define KOTHSECTION 4
 
 @interface GamesTableViewController ()
-
+// X8: one "Sign-in failed" alert at a time; "Not now" mutes it until the next
+// successful dashboard load.
+@property(nonatomic) BOOL signInAlertShowing;
+@property(nonatomic) BOOL signInAlertMuted;
+// X22: a tapped game that was not on the dashboard; looked up once more after
+// one refresh, then given up with a banner.
+@property(nonatomic, copy, nullable) NSString *notificationGameIDAfterRefresh;
+// X5 decline-with-undo: one pending decline at a time, sent when its token
+// is still current after kDeclineUndoSeconds.
+@property(nonatomic, strong, nullable) Game *pendingDeclineInvitation;
+@property(nonatomic) NSInteger pendingDeclineRow;
+@property(nonatomic, strong, nullable) NSUUID *pendingDeclineToken;
+// Set ids whose decline POST is in flight: still hidden from refreshes until
+// the reply arrives, and waited for before an account switch.
+@property(nonatomic, strong) NSMutableSet<NSString *> *sendingDeclineSetIDs;
+@property(nonatomic, strong) NSMutableArray<dispatch_block_t> *afterDeclinesSent;
+// X5 accept "Open": the new game is the one vs acceptedOpponent that was not
+// on the dashboard before the accept (the mobile reply carries no gid).
+@property(nonatomic, copy, nullable) NSString *acceptedOpponent;
+@property(nonatomic, strong, nullable) NSSet<NSString *> *gameIDsBeforeAccept;
+@property(nonatomic) BOOL openAcceptedGameAfterRefresh;
 @end
+
+static const NSTimeInterval kDeclineUndoSeconds = 5.0;
+static const NSTimeInterval kAcceptBannerSeconds = 6.0; // long enough to reach "Open"
+
+// V1: unread.png and the {white,black}Stone.png row icons are opaque PNGs (a
+// white/grey square around the dot or stone), which showed as a bright gutter
+// on dark rows. Draw them clipped to their circle so the row colour shows
+// through. Circle bounds are measured from the PNGs, as fractions of the side.
+UIImage *PenteCircleRowIcon(NSString *name) {
+    static NSCache<NSString *, UIImage *> *cache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cache = [[NSCache alloc] init]; });
+    UIImage *clipped = [cache objectForKey:name];
+    if (clipped) return clipped;
+    UIImage *image = [UIImage imageNamed:name];
+    if (!image) return nil;
+    BOOL isUnread = [name hasPrefix:@"unread"];
+    CGFloat side = image.size.width;
+    CGFloat centerX = side * (isUnread ? 22.5 / 44.0 : 42.5 / 86.0);
+    CGFloat centerY = side * (isUnread ? 20.5 / 44.0 : 42.5 / 86.0);
+    CGFloat radius = side * (isUnread ? 6.5 / 44.0 : 30.5 / 86.0);
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = image.scale;
+    format.opaque = NO;
+    UIGraphicsImageRenderer *renderer =
+        [[UIGraphicsImageRenderer alloc] initWithSize:image.size format:format];
+    clipped = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(centerX - radius, centerY - radius,
+                                                           2 * radius, 2 * radius)] addClip];
+        [image drawAtPoint:CGPointZero];
+    }];
+    [cache setObject:clipped forKey:name];
+    return clipped;
+}
 
 @implementation GamesTableViewController
 @synthesize player;
@@ -132,6 +186,15 @@ CGFloat bottomOffset = 0;
            selector:@selector(storeSessionLost:)
                name:StoreService.sessionLostNotification
              object:nil];
+    self.sendingDeclineSetIDs = [NSMutableSet set];
+    self.afterDeclinesSent = [NSMutableArray array];
+    // X5: a decline still in its undo window is sent when the app leaves the
+    // foreground (a suspended timer would otherwise never fire if the app is
+    // then killed).
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(flushPendingDeclineInBackground)
+                                                 name:UIApplicationDidEnterBackgroundNotification
+                                               object:nil];
 
     selectedInvitationCell = nil;
     selectedPublicInvitationCell = nil;
@@ -235,6 +298,39 @@ CGFloat bottomOffset = 0;
     //    [self performSelector:@selector(scrollViewDidScroll:) withObject:
     //    self.tableView afterDelay:.05f];
     [super viewDidAppear:animated];
+    if (((PenteNavigationViewController *)self.navigationController).loggedIn) {
+        __weak typeof(self) weakSelf = self;
+        [NotificationPermission checkDeniedBanner:^(BOOL show) {
+            __strong typeof(weakSelf) s = weakSelf;
+            if (!show || !s || !s.navigationController) return;
+            [PenteBanner
+                showNotificationInViewController:s.navigationController
+                                           title:NSLocalizedString(@"Notifications are off", nil)
+                                        subtitle:NSLocalizedString(@"Turn them on to hear when "
+                                                                   @"it's your move.",
+                                                                   nil)
+                                           image:nil
+                                            type:PenteBannerTypeWarning
+                                        duration:8.0
+                                        callback:^{
+                                            [PenteBanner dismissActiveNotification];
+                                        }
+                                     buttonTitle:NSLocalizedString(@"Settings", nil)
+                                  buttonCallback:^{
+                                      [PenteBanner dismissActiveNotification];
+                                      NSString *target = UIApplicationOpenSettingsURLString;
+                                      if (@available(iOS 15.4, *)) {
+                                          target = UIApplicationOpenNotificationSettingsURLString;
+                                      }
+                                      [[UIApplication sharedApplication]
+                                                    openURL:[NSURL URLWithString:target]
+                                                    options:@{}
+                                          completionHandler:nil];
+                                  }
+                                      atPosition:PenteBannerPositionBottom
+                            canBeDismissedByUser:YES];
+        }];
+    }
 //    [self performSelector:@selector(toLive) withObject:NULL afterDelay:.5f];
 }
 
@@ -358,17 +454,13 @@ CGFloat bottomOffset = 0;
                             [[NSString alloc] initWithData:responseData
                                                   encoding:NSUTF8StringEncoding];
                         if (error) {
-                            [weakSelf3 noInternet:[NSString
-                                                 stringWithFormat:
-                                                     @"Trouble connecting to pente.org, please "
-                                                     @"try again in a bit.\nReason: %@",
-                                                     error.localizedDescription]];
+                            [weakSelf3 noInternet:[PenteErrors messageFor:error]];
                             return;
                         } else if ([dashboardString isEqualToString:@""] ||
                                    ([dashboardString rangeOfString:@"HTTP Error"].length !=
                                     0)) {
                             [weakSelf3 noInternet:
-                                      @"pente.org appears to be down, please try again later."];
+                                      NSLocalizedString(@"pente.org appears to be down, please try again later.", nil)];
                             return;
                         } else if ([dashboardString
                                        rangeOfString:
@@ -387,7 +479,7 @@ CGFloat bottomOffset = 0;
                                        rangeOfString:
                                            @"Invalid name or password, please try again."]
                                        .length != 0) {
-                            [weakSelf3 performSegueWithIdentifier:@"settingsTap" sender:weakSelf3];
+                            [weakSelf3 showSignInFailed];
                             //            settingsViewController.showAIOption = YES;
                             return;
                         } else {
@@ -403,17 +495,13 @@ CGFloat bottomOffset = 0;
                     return;
                 }
                 if (error) {
-                    [weakSelf2 noInternet:[NSString
-                                         stringWithFormat:
-                                             @"Trouble connecting to pente.org, please "
-                                             @"try again in a bit.\nReason: %@",
-                                             error.localizedDescription]];
+                    [weakSelf2 noInternet:[PenteErrors messageFor:error]];
                     return;
                 } else if ([dashboardString isEqualToString:@""] ||
                            ([dashboardString rangeOfString:@"HTTP Error"].length !=
                             0)) {
                     [weakSelf2 noInternet:
-                              @"pente.org appears to be down, please try again later."];
+                              NSLocalizedString(@"pente.org appears to be down, please try again later.", nil)];
                     return;
                 } else if ([dashboardString
                                rangeOfString:
@@ -432,7 +520,7 @@ CGFloat bottomOffset = 0;
                                rangeOfString:
                                    @"Invalid name or password, please try again."]
                                .length != 0) {
-                    [weakSelf2 performSegueWithIdentifier:@"settingsTap" sender:weakSelf2];
+                    [weakSelf2 showSignInFailed];
                     //            settingsViewController.showAIOption = YES;
                     return;
                 } else {
@@ -465,13 +553,17 @@ CGFloat bottomOffset = 0;
                 handler:^(UIAlertAction *action) {
                     [self performSegueWithIdentifier:@"MMAItap" sender:self];
                 }];
-    UIAlertAction *cancelAction = [UIAlertAction
-        actionWithTitle:NSLocalizedString(@"dismiss", nil)
-                  style:UIAlertActionStyleCancel
+    UIAlertAction *retryAction = [UIAlertAction
+        actionWithTitle:NSLocalizedString(@"Retry", nil)
+                  style:UIAlertActionStyleDefault
                 handler:^(UIAlertAction *action) {
-                    [self performSegueWithIdentifier:@"settingsTap"
-                                              sender:self];
+                    [self login];
                 }];
+    UIAlertAction *cancelAction =
+        [UIAlertAction actionWithTitle:NSLocalizedString(@"dismiss", nil)
+                                 style:UIAlertActionStyleCancel
+                               handler:nil];
+    [anonymousOrAIController addAction:retryAction];
     [anonymousOrAIController addAction:aiAction];
     [anonymousOrAIController addAction:cancelAction];
 
@@ -929,11 +1021,8 @@ CGFloat bottomOffset = 0;
                       initWithStyle:UITableViewCellStyleSubtitle
                     reuseIdentifier:CellWithUnreadImageIdentifier];
             }
-            imgV = [UIImage imageNamed:@"unread.png"];
-            cell.backgroundColor = [UIColor colorWithRed:222.0 / 256
-                                                   green:236.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            imgV = PenteCircleRowIcon(@"unread.png");
+            cell.backgroundColor = [PenteColors rowHighlight];
         } else {
             NSString *opponent = [message author];
             imgV = [self.player.avatars objectForKey:opponent];
@@ -960,7 +1049,7 @@ CGFloat bottomOffset = 0;
             NSMutableAttributedString *str = [[NSMutableAttributedString alloc]
                 initWithString:[message subject]];
             [str addAttribute:NSForegroundColorAttributeName
-                        value:[UIColor blackColor]
+                        value:[UIColor labelColor]
                         range:NSMakeRange(0, [str length])];
             cell.detailTextLabel.attributedText = str;
             if ([message.nameColor isEqual:UIColorFromRGB(0)]) {
@@ -971,14 +1060,14 @@ CGFloat bottomOffset = 0;
                     len--;
                 }
                 [str addAttribute:NSForegroundColorAttributeName
-                            value:[UIColor blackColor]
+                            value:[UIColor labelColor]
                             range:NSMakeRange(0, len)];
                 cell.textLabel.attributedText = str;
             }
             str = [[NSMutableAttributedString alloc]
                 initWithAttributedString:cell.ratingLabel.attributedText];
             [str addAttribute:NSForegroundColorAttributeName
-                        value:[UIColor blackColor]
+                        value:[UIColor labelColor]
                         range:NSMakeRange(0, [str length])];
             cell.ratingLabel.attributedText = str;
         } else {
@@ -1032,15 +1121,12 @@ CGFloat bottomOffset = 0;
         [cell setSelectionStyle:UITableViewCellSelectionStyleNone];
         cell.imageView.image = imgV;
         if ([[game ratedNot] rangeOfString:@"KotH"].location != NSNotFound) {
-            cell.backgroundColor = [UIColor colorWithRed:222.0 / 256
-                                                   green:236.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            cell.backgroundColor = [PenteColors rowHighlight];
         } else {
             if (@available(iOS 13.0, *)) {
                 cell.backgroundColor = [UIColor systemBackgroundColor];
             } else {
-                cell.backgroundColor = [UIColor whiteColor];
+                cell.backgroundColor = [UIColor systemBackgroundColor];
             }
         }
         if ([[game ratedNot] containsString:@"KotH"]) {
@@ -1048,7 +1134,7 @@ CGFloat bottomOffset = 0;
                 [[NSMutableAttributedString alloc]
                     initWithAttributedString:cell.ratingLabel.attributedText];
             [attStr addAttribute:NSForegroundColorAttributeName
-                           value:[UIColor blackColor]
+                           value:[UIColor labelColor]
                            range:NSMakeRange(2, [attStr length] - 2)];
             cell.ratingLabel.attributedText = attStr;
             attStr = [[NSMutableAttributedString alloc]
@@ -1058,7 +1144,7 @@ CGFloat bottomOffset = 0;
                 len--;
             }
             [attStr addAttribute:NSForegroundColorAttributeName
-                           value:[UIColor blackColor]
+                           value:[UIColor labelColor]
                            range:NSMakeRange(0, len)];
             cell.textLabel.attributedText = attStr;
         }
@@ -1095,24 +1181,21 @@ CGFloat bottomOffset = 0;
         cell.detailTextLabel.text = txtStr;
         [cell setAccessoryType:UITableViewCellAccessoryDisclosureIndicator];
         [cell setUserInteractionEnabled:YES];
-        cell.backgroundColor = [UIColor whiteColor];
+        cell.backgroundColor = [UIColor systemBackgroundColor];
         if (imgV) {
             cell.imageView.image = imgV;
         } else {
             cell.imageView.image =
-                [UIImage imageNamed:[NSString stringWithFormat:@"%@Stone.png",
-                                                               [game myColor]]];
+                PenteCircleRowIcon([NSString stringWithFormat:@"%@Stone.png",
+                                                              [game myColor]]);
         }
         if ([[game ratedNot] containsString:@"Tournament"]) {
-            cell.backgroundColor = [UIColor colorWithRed:222.0 / 256
-                                                   green:236.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            cell.backgroundColor = [PenteColors rowHighlight];
             NSMutableAttributedString *attStr =
                 [[NSMutableAttributedString alloc]
                     initWithAttributedString:cell.ratingLabel.attributedText];
             [attStr addAttribute:NSForegroundColorAttributeName
-                           value:[UIColor blackColor]
+                           value:[UIColor labelColor]
                            range:NSMakeRange(2, [attStr length] - 2)];
             cell.ratingLabel.attributedText = attStr;
             if ([game.nameColor isEqual:UIColorFromRGB(0)]) {
@@ -1123,7 +1206,7 @@ CGFloat bottomOffset = 0;
                     len--;
                 }
                 [attStr addAttribute:NSForegroundColorAttributeName
-                               value:[UIColor blackColor]
+                               value:[UIColor labelColor]
                                range:NSMakeRange(0, len)];
                 cell.textLabel.attributedText = attStr;
             }
@@ -1131,7 +1214,7 @@ CGFloat bottomOffset = 0;
             if (@available(iOS 13.0, *)) {
                 cell.backgroundColor = [UIColor systemBackgroundColor];
             } else {
-                cell.backgroundColor = [UIColor whiteColor];
+                cell.backgroundColor = [UIColor systemBackgroundColor];
             }
         }
     }
@@ -1181,20 +1264,14 @@ CGFloat bottomOffset = 0;
         [cell setSelectionStyle:UITableViewCellSelectionStyleNone];
         cell.imageView.image = imgV;
         if ([[game ratedNot] containsString:@"KotH"]) {
-            cell.backgroundColor = [UIColor colorWithRed:222.0 / 256
-                                                   green:236.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            cell.backgroundColor = [PenteColors rowHighlight];
         } else if ([[game ratedNot] containsString:@", beginner"]) {
-            cell.backgroundColor = [UIColor colorWithRed:242.0 / 256
-                                                   green:249.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            cell.backgroundColor = [PenteColors beginnerHighlight];
         } else {
             if (@available(iOS 13.0, *)) {
                 cell.backgroundColor = [UIColor systemBackgroundColor];
             } else {
-                cell.backgroundColor = [UIColor whiteColor];
+                cell.backgroundColor = [UIColor systemBackgroundColor];
             }
         }
         if ([[game ratedNot] containsString:@"KotH"] ||
@@ -1203,7 +1280,7 @@ CGFloat bottomOffset = 0;
                 [[NSMutableAttributedString alloc]
                     initWithAttributedString:cell.ratingLabel.attributedText];
             [attStr addAttribute:NSForegroundColorAttributeName
-                           value:[UIColor blackColor]
+                           value:[UIColor labelColor]
                            range:NSMakeRange(2, [attStr length] - 2)];
             cell.ratingLabel.attributedText = attStr;
             if ([game.nameColor isEqual:UIColorFromRGB(0)]) {
@@ -1214,7 +1291,7 @@ CGFloat bottomOffset = 0;
                     len--;
                 }
                 [attStr addAttribute:NSForegroundColorAttributeName
-                               value:[UIColor blackColor]
+                               value:[UIColor labelColor]
                                range:NSMakeRange(0, len)];
                 cell.textLabel.attributedText = attStr;
             }
@@ -1256,15 +1333,12 @@ CGFloat bottomOffset = 0;
         [cell setSelectionStyle:UITableViewCellSelectionStyleNone];
         [cell setAccessoryType:UITableViewCellAccessoryDisclosureIndicator];
         if ([[game ratedNot] rangeOfString:@"KotH"].location != NSNotFound) {
-            cell.backgroundColor = [UIColor colorWithRed:222.0 / 256
-                                                   green:236.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            cell.backgroundColor = [PenteColors rowHighlight];
         } else {
             if (@available(iOS 13.0, *)) {
                 cell.backgroundColor = [UIColor systemBackgroundColor];
             } else {
-                cell.backgroundColor = [UIColor whiteColor];
+                cell.backgroundColor = [UIColor systemBackgroundColor];
             }
         }
         if ([[game ratedNot] containsString:@"KotH"] ||
@@ -1274,14 +1348,14 @@ CGFloat bottomOffset = 0;
                     initWithAttributedString:cell.ratingLabel.attributedText];
             if (attStr.length > 2) {
                 [attStr addAttribute:NSForegroundColorAttributeName
-                               value:[UIColor blackColor]
+                               value:[UIColor labelColor]
                                range:NSMakeRange(2, [attStr length] - 2)];
                 cell.ratingLabel.attributedText = attStr;
             }
             attStr = [[NSMutableAttributedString alloc]
                 initWithAttributedString:cell.textLabel.attributedText];
             [attStr addAttribute:NSForegroundColorAttributeName
-                           value:[UIColor blackColor]
+                           value:[UIColor labelColor]
                            range:NSMakeRange(0, [attStr length])];
             cell.textLabel.attributedText = attStr;
         }
@@ -1325,7 +1399,7 @@ CGFloat bottomOffset = 0;
         cell.detailTextLabel.text = txtStr;
         [cell setUserInteractionEnabled:YES];
         [cell setAccessoryType:UITableViewCellAccessoryDisclosureIndicator];
-        cell.backgroundColor = [UIColor whiteColor];
+        cell.backgroundColor = [UIColor systemBackgroundColor];
         if (imgV) {
             //            [cell.imageView setBounds:CGRectMake(0,0,
             //            cell.contentView.bounds.size.height,
@@ -1334,19 +1408,16 @@ CGFloat bottomOffset = 0;
             [cell setNeedsDisplay];
         } else {
             cell.imageView.image =
-                [UIImage imageNamed:[NSString stringWithFormat:@"%@Stone.png",
-                                                               [game myColor]]];
+                PenteCircleRowIcon([NSString stringWithFormat:@"%@Stone.png",
+                                                              [game myColor]]);
         }
         if ([[game ratedNot] containsString:@"Tournament"]) {
-            cell.backgroundColor = [UIColor colorWithRed:222.0 / 256
-                                                   green:236.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            cell.backgroundColor = [PenteColors rowHighlight];
             NSMutableAttributedString *attStr =
                 [[NSMutableAttributedString alloc]
                     initWithAttributedString:cell.ratingLabel.attributedText];
             [attStr addAttribute:NSForegroundColorAttributeName
-                           value:[UIColor blackColor]
+                           value:[UIColor labelColor]
                            range:NSMakeRange(2, [attStr length] - 2)];
             cell.ratingLabel.attributedText = attStr;
             if ([game.nameColor isEqual:UIColorFromRGB(0)]) {
@@ -1357,7 +1428,7 @@ CGFloat bottomOffset = 0;
                     len--;
                 }
                 [attStr addAttribute:NSForegroundColorAttributeName
-                               value:[UIColor blackColor]
+                               value:[UIColor labelColor]
                                range:NSMakeRange(0, len)];
                 cell.textLabel.attributedText = attStr;
             }
@@ -1365,7 +1436,7 @@ CGFloat bottomOffset = 0;
             if (@available(iOS 13.0, *)) {
                 cell.backgroundColor = [UIColor systemBackgroundColor];
             } else {
-                cell.backgroundColor = [UIColor whiteColor];
+                cell.backgroundColor = [UIColor systemBackgroundColor];
             }
         }
     }
@@ -1461,7 +1532,7 @@ CGFloat bottomOffset = 0;
                        range:NSMakeRange(0, 1)];
         if ([koth king]) {
             [tmpStr addAttribute:NSForegroundColorAttributeName
-                           value:[UIColor blackColor]
+                           value:[UIColor labelColor]
                            range:NSMakeRange(1, [tmpStr length] - 1)];
             NSTextAttachment *textAttachment = [[NSTextAttachment alloc] init];
             textAttachment.image = [UIImage imageNamed:@"kothcrown.gif"];
@@ -1507,15 +1578,12 @@ CGFloat bottomOffset = 0;
         [cell setUserInteractionEnabled:YES];
         [cell setAccessoryType:UITableViewCellAccessoryDisclosureIndicator];
         if ([koth king]) {
-            cell.backgroundColor = [UIColor colorWithRed:222.0 / 256
-                                                   green:236.0 / 256
-                                                    blue:222.0 / 256
-                                                   alpha:1];
+            cell.backgroundColor = [PenteColors rowHighlight];
         } else {
             if (@available(iOS 13.0, *)) {
                 cell.backgroundColor = [UIColor systemBackgroundColor];
             } else {
-                cell.backgroundColor = [UIColor whiteColor];
+                cell.backgroundColor = [UIColor systemBackgroundColor];
             }
         }
     }
@@ -1527,6 +1595,9 @@ CGFloat bottomOffset = 0;
                                                   size:14.f]];
     [cell.detailTextLabel setTextColor:[UIColor grayColor]];
     //    [cell.detailTextLabel setAlpha:0.7];
+    // V1: let the row colour show through (no white gutter behind the image).
+    cell.contentView.backgroundColor = [UIColor clearColor];
+    cell.imageView.backgroundColor = [UIColor clearColor];
     return cell;
 }
 
@@ -1684,8 +1755,6 @@ CGFloat bottomOffset = 0;
                                      18)];
         headerLabel.backgroundColor = [UIColor clearColor];
         headerLabel.textColor = [UIColor whiteColor];
-        headerLabel.shadowColor = [UIColor darkGrayColor];
-        headerLabel.shadowOffset = CGSizeMake(0, 1);
         headerLabel.font = [UIFont systemFontOfSize:15.0f];
         headerLabel.text = [self tableView:tableView
                    titleForHeaderInSection:section];
@@ -1697,8 +1766,6 @@ CGFloat bottomOffset = 0;
             CGPointMake(tableView.bounds.size.width - 20, 11);
         collapsedLabel.backgroundColor = [UIColor clearColor];
         collapsedLabel.textColor = [UIColor whiteColor];
-        collapsedLabel.shadowColor = [UIColor darkGrayColor];
-        collapsedLabel.shadowOffset = CGSizeMake(0, 1);
         //    collapsedLabel.font = [UIFont boldSystemFontOfSize:18];
         [collapsedLabel setFont:[UIFont fontWithName:@"CourierNewPS-BoldMT"
                                                 size:17.0f]];
@@ -1794,24 +1861,12 @@ CGFloat bottomOffset = 0;
             break;
         }
     }
-    if ((section == MESSAGESSECTION) && (unread)) {
-        [sectionHeaderView setBackgroundColor:[UIColor colorWithRed:1.0f
-                                                              green:0.5f
-                                                               blue:0
-                                                              alpha:1.0]];
-    } else if ((section == INVITATIONSSECTION) &&
-               ([[self.player invitations] count] > 0)) {
-        [sectionHeaderView setBackgroundColor:[UIColor colorWithRed:1.0f
-                                                              green:0.5f
-                                                               blue:0
-                                                              alpha:1.0]];
-    } else if ((section == ACTIVEGAMESSECTION) &&
-               ([[self.player activeGames] count] > 0)) {
-        [sectionHeaderView setBackgroundColor:[UIColor colorWithRed:1.0f
-                                                              green:0.5f
-                                                               blue:0
-                                                              alpha:1.0]];
-    } else if ((section == KOTHSECTION) && king) {
+    BOOL attention =
+        ((section == MESSAGESSECTION) && unread) ||
+        ((section == INVITATIONSSECTION) && ([[self.player invitations] count] > 0)) ||
+        ((section == ACTIVEGAMESSECTION) && ([[self.player activeGames] count] > 0)) ||
+        ((section == KOTHSECTION) && king);
+    if (attention) {
         [sectionHeaderView setBackgroundColor:[UIColor colorWithRed:1.0f
                                                               green:0.5f
                                                                blue:0
@@ -1822,6 +1877,14 @@ CGFloat bottomOffset = 0;
                                                                blue:(29.0 / 255)
                                                               alpha:1.0]];
     }
+    // V5: white on #FF8000 is about 2.9:1, so orange headers get near-black
+    // text (about 7:1). The racing-green headers keep white. No text shadow.
+    UIColor *headerTextColor =
+        attention ? [UIColor colorWithWhite:0.1 alpha:1.0] : [UIColor whiteColor];
+    headerLabel.textColor = headerTextColor;
+    collapsedLabel.textColor = headerTextColor;
+    headerLabel.shadowColor = nil;
+    collapsedLabel.shadowColor = nil;
 
     return sectionHeaderView;
 }
@@ -2392,6 +2455,170 @@ array, and add a new row to the table view
     }];
 }
 
+/// POSTs Accept or Decline to tb/replyInvitation. completion runs on the main
+/// queue with errorText nil on success, else plain copy or the server's own
+/// "Reply Invitation failed:" text. canRetry is YES only when the request
+/// certainly never reached the server (a refusal or an unknown outcome is not
+/// retried blindly; the refresh shows server truth). inviteeMessage stays
+/// empty: the server's kid rule (ReplyInvitationServlet, KidChatPolicy) is
+/// unaffected.
+- (void)sendInvitationReplyForSetID:(NSString *)setID
+                            command:(NSString *)command
+                         completion:(void (^)(NSString *_Nullable errorText, BOOL canRetry))completion {
+    NSString *url = development
+                        ? @"https://localhost/gameServer/tb/replyInvitation"
+                        : @"https://www.pente.org/gameServer/tb/replyInvitation";
+    NSString *post = [NSString
+        stringWithFormat:@"sid=%@&inviteeMessage=&command=%@&mobile=", setID, command];
+    NSData *postData = [post dataUsingEncoding:NSASCIIStringEncoding
+                          allowLossyConversion:YES];
+    NSMutableURLRequest *request =
+        [[NSMutableURLRequest alloc] initWithURL:[NSURL URLWithString:url]];
+    [request setHTTPMethod:@"POST"];
+    [request setValue:[NSString stringWithFormat:@"%lu", (unsigned long)postData.length]
+        forHTTPHeaderField:@"Content-Length"];
+    [request setValue:@"application/x-www-form-urlencoded"
+        forHTTPHeaderField:@"Content-Type"];
+    [request setHTTPBody:postData];
+    [request setTimeoutInterval:7.0];
+    [PenteHTTPClient sendRequest:request completion:^(NSData *data, NSURLResponse *response, NSError *error) {
+        if (error && ![PenteErrors isHTTPStatusError:error response:response]) {
+            BOOL notSent = [PenteErrors wasCertainlyNotSent:error];
+            completion(notSent ? [PenteErrors messageFor:error]
+                               : NSLocalizedString(@"pente.org did not answer in time. Your "
+                                                   @"games will be reloaded to show what "
+                                                   @"happened.",
+                                                   nil),
+                       notSent);
+            return;
+        }
+        NSString *body =
+            data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"";
+        if (!error && [PenteErrors isMobileSuccessWithBody:body url:response.URL]) {
+            completion(nil, NO);
+            return;
+        }
+        completion([PenteErrors serverFailureTextIn:body prefix:@"Reply Invitation failed:"]
+                       ?: NSLocalizedString(@"pente.org could not process your reply. "
+                                            @"Please try again.",
+                                            nil),
+                   NO);
+    }];
+}
+
+- (void)removeInvitationRowAtIndexPath:(NSIndexPath *)path {
+    [UIView animateWithDuration:0.3
+        animations:^{
+            [self removeButtonsFromCell];
+            [self.tableView beginUpdates];
+            selectedInvitationIndexPath = nil;
+            [self.tableView endUpdates];
+            selectedInvitationCell = nil;
+        }
+        completion:^(BOOL finished) {
+            [self performSelector:@selector(scrollViewDidScroll:)
+                       withObject:self.tableView
+                       afterDelay:0.01];
+        }];
+    [self.player.invitations removeObjectAtIndex:path.row];
+    [UIView animateWithDuration:0.3
+                     animations:^{
+                         [self.tableView deleteRowsAtIndexPaths:@[ path ]
+                                               withRowAnimation:UITableViewRowAnimationFade];
+                     }];
+}
+
+- (Game *)acceptedGameIsActive:(BOOL *)isActive {
+    if (!self.acceptedOpponent) {
+        return nil;
+    }
+    for (Game *g in [self.player activeGames]) {
+        if (![self.gameIDsBeforeAccept containsObject:g.gameID] &&
+            [g.opponentName caseInsensitiveCompare:self.acceptedOpponent] == NSOrderedSame) {
+            *isActive = YES;
+            return g;
+        }
+    }
+    for (Game *g in [self.player nonActiveGames]) {
+        if (![self.gameIDsBeforeAccept containsObject:g.gameID] &&
+            [g.opponentName caseInsensitiveCompare:self.acceptedOpponent] == NSOrderedSame) {
+            *isActive = NO;
+            return g;
+        }
+    }
+    return nil;
+}
+
+- (void)openAcceptedGame {
+    [self.navigationController popToViewController:self animated:NO];
+    BOOL active = NO;
+    Game *game = [self acceptedGameIsActive:&active];
+    if (game) {
+        self.acceptedOpponent = nil;
+        self.openAcceptedGameAfterRefresh = NO;
+        [self openBoardForGame:game active:active];
+        return;
+    }
+    if (self.openAcceptedGameAfterRefresh) { // already refreshed once: stop
+        self.openAcceptedGameAfterRefresh = NO;
+        [PenteAlert showWithTitle:nil
+                          message:NSLocalizedString(@"The new game isn't in your list "
+                                                    @"yet. Pull down to refresh, then "
+                                                    @"open it from your games.",
+                                                    nil)
+                cancelButtonTitle:NSLocalizedString(@"OK", nil)];
+        return;
+    }
+    self.openAcceptedGameAfterRefresh = YES;
+    [self refreshDashboard];
+}
+
+/// X5 accept: waits for the server, then offers "Open" on the new game. A
+/// failure shows the server's text; Retry only when the request never left.
+- (void)sendAcceptForInvitation:(Game *)invitation knownGameIDs:(NSSet<NSString *> *)known {
+    NSString *opponent = [invitation opponentName];
+    __weak typeof(self) weakSelf = self;
+    [self sendInvitationReplyForSetID:[invitation gameID]
+                              command:@"Accept"
+                           completion:^(NSString *errorText, BOOL canRetry) {
+        __strong typeof(weakSelf) s = weakSelf;
+        if (!s) return;
+        [s refreshDashboard]; // server truth: a refused invite comes back
+        if (errorText) {
+            [PenteAlert showWithTitle:NSLocalizedString(@"Couldn't accept invitation", nil)
+                              message:errorText
+                    cancelButtonTitle:NSLocalizedString(@"OK", nil)
+                    otherButtonTitles:canRetry ? @[ NSLocalizedString(@"Retry", nil) ] : nil
+                              handler:^(NSInteger buttonIndex) {
+                                  if (buttonIndex == 1) {
+                                      [weakSelf sendAcceptForInvitation:invitation knownGameIDs:known];
+                                  }
+                              }];
+            return;
+        }
+        s.acceptedOpponent = opponent;
+        s.gameIDsBeforeAccept = known;
+        [PenteBanner
+            showNotificationInViewController:s.navigationController
+                                       title:[NSString stringWithFormat:
+                                                           NSLocalizedString(@"Game vs %@ started", nil),
+                                                           opponent]
+                                    subtitle:[invitation gameType]
+                                       image:nil
+                                        type:PenteBannerTypeSuccess
+                                    duration:kAcceptBannerSeconds
+                                    callback:nil
+                                 buttonTitle:NSLocalizedString(@"Open", nil)
+                              buttonCallback:^{
+                                  [PenteBanner dismissActiveNotification];
+                                  [weakSelf openAcceptedGame];
+                              }
+                                  atPosition:PenteBannerPositionBottom
+                        canBeDismissedByUser:YES];
+        [NotificationPermission askInContext];
+    }];
+}
+
 - (void)acceptInvitation:(UIButton *)sender {
     //    long count = [[self.player activeGames] count] + [[self.player
     //    nonActiveGames] count]; for (Game *game in [self.player
@@ -2415,21 +2642,15 @@ array, and add a new row to the table view
 
     NSIndexPath *tmpPath = selectedInvitationIndexPath;
 
-    NSString *url = @"https://www.pente.org/gameServer/tb/replyInvitation";
-    if (development) {
-        url = @"https://localhost/gameServer/tb/replyInvitation";
+    Game *invitation = [self.player.invitations objectAtIndex:tmpPath.row];
+    NSMutableSet<NSString *> *known = [NSMutableSet set];
+    for (Game *g in [self.player activeGames]) {
+        if (g.gameID) [known addObject:g.gameID];
     }
-    NSString *postString = [NSString
-        stringWithFormat:@"sid=%@&inviteeMessage=&command=Accept&mobile=",
-                         [[self.player.invitations objectAtIndex:tmpPath.row]
-                             gameID]];
-    NSDictionary *urlAndPostString = [NSDictionary
-        dictionaryWithObjects:[NSArray arrayWithObjects:url, postString, nil]
-                      forKeys:[NSArray
-                                  arrayWithObjects:@"url", @"postString", nil]];
-    [NSThread detachNewThreadSelector:@selector(postToPenteOrgUrl:)
-                             toTarget:self
-                           withObject:urlAndPostString];
+    for (Game *g in [self.player nonActiveGames]) {
+        if (g.gameID) [known addObject:g.gameID];
+    }
+    [self sendAcceptForInvitation:invitation knownGameIDs:known];
 
     NSString *newFriend =
         [[self.player.invitations objectAtIndex:tmpPath.row] opponentName];
@@ -2473,85 +2694,187 @@ array, and add a new row to the table view
                 deleteRowsAtIndexPaths:[NSArray arrayWithObject:tmpPath]
                       withRowAnimation:UITableViewRowAnimationFade];
         }
-        completion:^(BOOL finished) {
-            [self refreshDashboard];
-        }];
+        completion:^(BOOL finished) {}];
 }
 
-- (void)rejectInvitation:(UIButton *)sender {
-    //    [self.tableView setUserInteractionEnabled: NO];
-    self.tableView.layer.borderWidth = 1.5;
-
-    NSIndexPath *tmpPath = selectedInvitationIndexPath;
-
-    NSString *post = [NSString
-        stringWithFormat:@"sid=%@&inviteeMessage=&command=Decline&mobile=",
-                         [[self.player.invitations objectAtIndex:tmpPath.row]
-                             gameID]];
-    NSData *postData = [post dataUsingEncoding:NSASCIIStringEncoding
-                          allowLossyConversion:YES];
-    NSString *postLength =
-        [NSString stringWithFormat:@"%lu", (unsigned long)[postData length]];
-
-    NSMutableURLRequest *request = [[NSMutableURLRequest alloc] init];
-    NSURL *url = [NSURL
-        URLWithString:@"https://www.pente.org/gameServer/tb/replyInvitation"];
-    if (development) {
-        url = [NSURL
-            URLWithString:@"https://localhost/gameServer/tb/replyInvitation"];
+- (void)declineSelectedInvitationNow {
+    // Immediate decline (used after Block, which already asked for
+    // confirmation): no undo window. The row is removed by the refresh
+    // (server truth), not by index: the section may have been collapsed and
+    // the selection moved while the POST was in flight.
+    NSIndexPath *path = selectedInvitationIndexPath;
+    if (!path || path.row >= (NSInteger)self.player.invitations.count) {
+        return;
     }
-    [request setURL:url];
-    [request setHTTPMethod:@"POST"];
-    [request setValue:postLength forHTTPHeaderField:@"Content-Length"];
-    [request setValue:@"application/x-www-form-urlencoded"
-        forHTTPHeaderField:@"Content-Type"];
-    [request setHTTPBody:postData];
-    [request setTimeoutInterval:7.0];
+    Game *invitation = [self.player.invitations objectAtIndex:path.row];
+    NSString *setID = [invitation gameID];
+    self.tableView.layer.borderWidth = 1.5;
+    [self postDeclineForSetID:setID];
+}
 
-    //    [request setHTTPShouldUsePipelining: YES];
+/// X5: Decline hides the row at once and shows "Undo"; the POST is sent
+/// kDeclineUndoSeconds after the tap unless undone. The timer starts at the
+/// tap, not when the banner appears (PenteBanner queues banners), so a late
+/// Undo can find the decline already sent: it then says "Already declined".
+- (void)rejectInvitation:(UIButton *)sender {
+    NSIndexPath *path = selectedInvitationIndexPath;
+    if (!path || path.row >= (NSInteger)self.player.invitations.count) {
+        return;
+    }
+    [self flushPendingDecline]; // an earlier decline still in its window is sent now
+    Game *invitation = [self.player.invitations objectAtIndex:path.row];
+    NSUUID *token = [NSUUID UUID];
+    self.pendingDeclineInvitation = invitation;
+    self.pendingDeclineRow = path.row;
+    self.pendingDeclineToken = token;
+    [self removeInvitationRowAtIndexPath:path];
 
+    // Unique subtitle: PenteBanner drops a banner whose title and subtitle
+    // match one queued or showing (two declines from the same inviter).
+    NSString *subtitle =
+        [NSString stringWithFormat:@"%@ · #%@", [invitation gameType] ?: @"", [invitation gameID]];
     __weak typeof(self) weakSelf = self;
-    [PenteHTTPClient sendRequest:request completion:^(NSData *responseData, NSURLResponse *response, NSError *error) {
-        if (error) {
-            [PenteAlert showWithTitle:NSLocalizedString(@"Error", nil)
-                              message:[NSString
-                                          stringWithFormat:NSLocalizedString(
-                                                               @"Reason: %@", nil),
-                                                           error.localizedDescription]
-                    cancelButtonTitle:NSLocalizedString(@"OK", nil)];
-            return;
+    [PenteBanner
+        showNotificationInViewController:self.navigationController
+                                   title:[NSString stringWithFormat:
+                                                       NSLocalizedString(@"Invitation from %@ declined", nil),
+                                                       [invitation opponentName]]
+                                subtitle:subtitle
+                                   image:nil
+                                    type:PenteBannerTypeMessage
+                                duration:kDeclineUndoSeconds
+                                callback:nil
+                             buttonTitle:NSLocalizedString(@"Undo", nil)
+                          buttonCallback:^{
+                              [PenteBanner dismissActiveNotification];
+                              [weakSelf undoPendingDeclineWithToken:token subtitle:subtitle];
+                          }
+                              atPosition:PenteBannerPositionBottom
+                    canBeDismissedByUser:YES];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kDeclineUndoSeconds * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+                       [weakSelf sendPendingDeclineWithToken:token];
+                   });
+}
+
+- (void)undoPendingDeclineWithToken:(NSUUID *)token subtitle:(NSString *)subtitle {
+    if (![self.pendingDeclineToken isEqual:token]) {
+        // Already sent (timer fired, a later decline flushed it, or the app
+        // went to the background). Say so instead of silently doing nothing.
+        [PenteBanner showNotificationInViewController:self.navigationController
+                                                title:NSLocalizedString(@"Already declined", nil)
+                                             subtitle:subtitle
+                                                 type:PenteBannerTypeMessage
+                                             duration:PenteBannerDurationAutomatic
+                                 canBeDismissedByUser:YES];
+        return;
+    }
+    Game *invitation = self.pendingDeclineInvitation;
+    NSInteger row = MIN(self.pendingDeclineRow, (NSInteger)self.player.invitations.count);
+    self.pendingDeclineInvitation = nil;
+    self.pendingDeclineToken = nil;
+    [self.player.invitations insertObject:invitation atIndex:row];
+    [self.tableView reloadData];
+}
+
+- (void)flushPendingDecline {
+    if (self.pendingDeclineToken) {
+        [self sendPendingDeclineWithToken:self.pendingDeclineToken];
+    }
+}
+
+- (void)flushPendingDeclineWithCompletion:(void (^)(void))completion {
+    [self flushPendingDecline];
+    if (self.sendingDeclineSetIDs.count == 0) {
+        completion();
+        return;
+    }
+    [self.afterDeclinesSent addObject:[completion copy]];
+}
+
+/// X5: background → send now, inside a background task so the POST can finish.
+- (void)flushPendingDeclineInBackground {
+    if (!self.pendingDeclineToken && self.sendingDeclineSetIDs.count == 0) {
+        return;
+    }
+    UIApplication *app = [UIApplication sharedApplication];
+    __block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
+    task = [app beginBackgroundTaskWithName:@"X5 decline"
+                          expirationHandler:^{
+                              [app endBackgroundTask:task];
+                              task = UIBackgroundTaskInvalid;
+                          }];
+    [self flushPendingDeclineWithCompletion:^{
+        if (task != UIBackgroundTaskInvalid) {
+            [app endBackgroundTask:task];
+            task = UIBackgroundTaskInvalid;
         }
-        //    NSData *responseData = [PenteHTTPClient sendSynchronousRequest:request
-        //    returningResponse:&response error:&error]; NSString *dashboardString =
-        //    [[NSString alloc] initWithData:responseData
-        //    encoding:NSUTF8StringEncoding];
-
-        [UIView animateWithDuration:0.3
-            animations:^{
-                [weakSelf removeButtonsFromCell];
-                [weakSelf.tableView beginUpdates];
-                selectedInvitationIndexPath = nil;
-                [weakSelf.tableView endUpdates];
-                selectedInvitationCell = nil;
-            }
-            completion:^(BOOL finished) {
-                [weakSelf performSelector:@selector(scrollViewDidScroll:)
-                           withObject:weakSelf.tableView
-                           afterDelay:0.01];
-            }];
-
-        [weakSelf.player.invitations removeObjectAtIndex:tmpPath.row];
-
-        [UIView animateWithDuration:0.3
-            animations:^{
-                [weakSelf.tableView
-                    deleteRowsAtIndexPaths:[NSArray arrayWithObject:tmpPath]
-                          withRowAnimation:UITableViewRowAnimationFade];
-            }
-        completion:^(BOOL finished) {
-            [weakSelf refreshDashboard];
-        }];
     }];
+}
+
+- (void)sendPendingDeclineWithToken:(NSUUID *)token {
+    if (![self.pendingDeclineToken isEqual:token]) {
+        return; // undone, or already sent
+    }
+    Game *invitation = self.pendingDeclineInvitation;
+    NSString *setID = [invitation gameID];
+    self.pendingDeclineInvitation = nil;
+    self.pendingDeclineToken = nil;
+    [self postDeclineForSetID:setID];
+}
+
+/// POSTs Decline now (no undo window). The set id stays hidden from refreshes
+/// and is waited for by an account switch until the reply. F4: on failure,
+/// Retry re-POSTs at once only when the request certainly never left;
+/// refusals and unknown outcomes are OK-only (the refresh shows server truth).
+- (void)postDeclineForSetID:(NSString *)setID {
+    [self.sendingDeclineSetIDs addObject:setID];
+    __weak typeof(self) weakSelf = self;
+    [self sendInvitationReplyForSetID:setID
+                              command:@"Decline"
+                           completion:^(NSString *errorText, BOOL canRetry) {
+        __strong typeof(weakSelf) s = weakSelf;
+        if (!s) return;
+        [s declineFinishedForSetID:setID];
+        [s refreshDashboard]; // server truth: a failed decline brings the row back
+        if (errorText) {
+            [PenteAlert showWithTitle:NSLocalizedString(@"Couldn't decline invitation", nil)
+                              message:errorText
+                    cancelButtonTitle:NSLocalizedString(@"OK", nil)
+                    otherButtonTitles:canRetry ? @[ NSLocalizedString(@"Retry", nil) ] : nil
+                              handler:^(NSInteger buttonIndex) {
+                                  if (buttonIndex == 1) {
+                                      [weakSelf postDeclineForSetID:setID];
+                                  }
+                              }];
+        }
+    }];
+}
+
+/// A decline POST has its reply: stop hiding the set id (the refresh that
+/// follows shows server truth) and release anyone waiting (account switch,
+/// background task) once nothing is in flight.
+- (void)declineFinishedForSetID:(NSString *)setID {
+    [self.sendingDeclineSetIDs removeObject:setID];
+    if (self.sendingDeclineSetIDs.count == 0 && self.afterDeclinesSent.count > 0) {
+        NSArray<dispatch_block_t> *waiting = [self.afterDeclinesSent copy];
+        [self.afterDeclinesSent removeAllObjects];
+        for (dispatch_block_t block in waiting) block();
+    }
+}
+
+- (NSMutableArray *)invitationsExcludingPendingDecline:(NSArray *)invitations {
+    NSMutableArray *result = [invitations mutableCopy] ?: [NSMutableArray array];
+    NSMutableSet<NSString *> *hidden = [self.sendingDeclineSetIDs mutableCopy] ?: [NSMutableSet set];
+    if (self.pendingDeclineInvitation.gameID) {
+        [hidden addObject:self.pendingDeclineInvitation.gameID];
+    }
+    if (hidden.count > 0) {
+        [result filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(Game *g, NSDictionary *bindings) {
+                    return ![hidden containsObject:g.gameID];
+                }]];
+    }
+    return result;
 }
 
 - (void)cancelInvitation:(UIButton *)sender {
@@ -2578,14 +2901,8 @@ array, and add a new row to the table view
     cancelButton = [UIButton buttonWithType:UIButtonTypeCustom];
     cancelButton.backgroundColor = [UIColor clearColor];
     cancelButton.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-    [cancelButton setTitleColor:[UIColor blackColor]
+    [cancelButton setTitleColor:[UIColor labelColor]
                        forState:UIControlStateNormal];
-    if (@available(iOS 13.0, *)) {
-        if ([cell.backgroundColor isEqual:[UIColor systemBackgroundColor]]) {
-            [cancelButton setTitleColor:[UIColor labelColor]
-                               forState:UIControlStateNormal];
-        }
-    }
     [cancelButton setTitle:NSLocalizedString(@"cancel", nil)
                   forState:UIControlStateNormal];
     [cancelButton addTarget:self
@@ -2595,10 +2912,7 @@ array, and add a new row to the table view
     acceptButton = [UIButton buttonWithType:UIButtonTypeCustom];
     acceptButton.backgroundColor = [UIColor clearColor];
     acceptButton.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-    [acceptButton setTitleColor:[UIColor colorWithRed:0
-                                                green:0.259
-                                                 blue:0.145
-                                                alpha:1]
+    [acceptButton setTitleColor:[PenteColors acceptGreen]
                        forState:UIControlStateNormal];
     [acceptButton setTitle:NSLocalizedString(@"accept", nil)
                   forState:UIControlStateNormal];
@@ -2609,10 +2923,7 @@ array, and add a new row to the table view
     rejectButton = [UIButton buttonWithType:UIButtonTypeCustom];
     rejectButton.backgroundColor = [UIColor clearColor];
     rejectButton.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-    [rejectButton setTitleColor:[UIColor colorWithRed:0.698
-                                                green:0.133
-                                                 blue:0.133
-                                                alpha:1]
+    [rejectButton setTitleColor:[PenteColors declineRed]
                        forState:UIControlStateNormal];
     [rejectButton setTitle:NSLocalizedString(@"decline", nil)
                   forState:UIControlStateNormal];
@@ -2711,7 +3022,7 @@ array, and add a new row to the table view
                                                     message:message];
                                   return;
                               }
-                              // rejectInvitation: reads the selected row, so
+                              // declineSelectedInvitationNow reads the selected row, so
                               // only decline if it is still the same one.
                               NSIndexPath *current =
                                   strongSelf.selectedInvitationIndexPath;
@@ -2724,7 +3035,7 @@ array, and add a new row to the table view
                                       isEqualToString:opponent]) {
                                   return;
                               }
-                              [strongSelf rejectInvitation:nil];
+                              [strongSelf declineSelectedInvitationNow];
                             }];
                    }];
 }
@@ -2926,14 +3237,8 @@ array, and add a new row to the table view
     cancelButton = [UIButton buttonWithType:UIButtonTypeCustom];
     cancelButton.backgroundColor = [UIColor clearColor];
     cancelButton.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-    [cancelButton setTitleColor:[UIColor blackColor]
+    [cancelButton setTitleColor:[UIColor labelColor]
                        forState:UIControlStateNormal];
-    if (@available(iOS 13.0, *)) {
-        if ([cell.backgroundColor isEqual:[UIColor systemBackgroundColor]]) {
-            [cancelButton setTitleColor:[UIColor labelColor]
-                               forState:UIControlStateNormal];
-        }
-    }
     [cancelButton setTitle:NSLocalizedString(@"cancel", nil)
                   forState:UIControlStateNormal];
     [cancelButton addTarget:self
@@ -2943,10 +3248,7 @@ array, and add a new row to the table view
     acceptButton = [UIButton buttonWithType:UIButtonTypeCustom];
     acceptButton.backgroundColor = [UIColor clearColor];
     acceptButton.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-    [acceptButton setTitleColor:[UIColor colorWithRed:0
-                                                green:0.259
-                                                 blue:0.145
-                                                alpha:1]
+    [acceptButton setTitleColor:[PenteColors acceptGreen]
                        forState:UIControlStateNormal];
     [acceptButton setTitle:NSLocalizedString(@"accept", nil)
                   forState:UIControlStateNormal];
@@ -3355,6 +3657,54 @@ array, and add a new row to the table view
     //    }
 }
 
+- (void)showSignInFailed {
+    if (self.signInAlertShowing || self.signInAlertMuted) {
+        return;
+    }
+    self.signInAlertShowing = YES;
+    __weak typeof(self) weakSelf = self;
+    [PenteAlert showWithTitle:NSLocalizedString(@"Sign-in failed", nil)
+                      message:NSLocalizedString(@"pente.org did not accept your username "
+                                                @"or password. Please sign in again.",
+                                                nil)
+            cancelButtonTitle:NSLocalizedString(@"Not now", nil)
+            otherButtonTitles:@[ NSLocalizedString(@"Sign in", nil) ]
+                      handler:^(NSInteger buttonIndex) {
+                          __strong typeof(weakSelf) s = weakSelf;
+                          if (!s) return;
+                          s.signInAlertShowing = NO;
+                          if (buttonIndex == 1) {
+                              [s performSegueWithIdentifier:@"settingsTap" sender:s];
+                          } else {
+                              s.signInAlertMuted = YES;
+                          }
+                      }];
+}
+
+- (void)showDashboardError:(NSError *)error {
+    NSString *message =
+        (error.code == DashboardErrorCodeNetwork)
+            ? NSLocalizedString(@"Can't reach pente.org right now. Check your "
+                                @"connection and try again.",
+                                nil)
+            : NSLocalizedString(@"pente.org is having trouble right now. Please "
+                                @"try again in a bit.",
+                                nil);
+    [self performSelector:@selector(pullDownToReloadActionFinished) withObject:nil];
+    self.tableView.layer.borderWidth = 0.0;
+    [self.tableView setUserInteractionEnabled:YES];
+    __weak typeof(self) weakSelf = self;
+    [PenteAlert showWithTitle:NSLocalizedString(@"Couldn't load your games", nil)
+                      message:message
+            cancelButtonTitle:NSLocalizedString(@"OK", nil)
+            otherButtonTitles:@[ NSLocalizedString(@"Retry", nil) ]
+                      handler:^(NSInteger buttonIndex) {
+                          if (buttonIndex == 1) {
+                              [weakSelf refreshDashboard];
+                          }
+                      }];
+}
+
 - (void)showErrorAlertWithMessage:(NSString *)message {
     [PenteAlert showWithTitle:NSLocalizedString(@"Error", nil)
                       message:[NSString
@@ -3454,6 +3804,10 @@ array, and add a new row to the table view
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
             if (error) {
+                // A failed refresh ends the X22/accept follow-ups: a later,
+                // unrelated refresh must not navigate on their behalf.
+                strongSelf.notificationGameIDAfterRefresh = nil;
+                strongSelf.openAcceptedGameAfterRefresh = NO;
                 if (error.code == DashboardErrorCodeInvalidCredentials) {
                     strongSelf.tableView.layer.borderWidth = 0.0;
                     [strongSelf performSelector:@selector(scrollViewDidScroll:)
@@ -3462,8 +3816,13 @@ array, and add a new row to the table view
                     [strongSelf performSelector:@selector(pullDownToReloadActionFinished)
                                      withObject:nil];
                     [strongSelf.tableView setUserInteractionEnabled:YES];
+                    // X8: stored credentials were refused; say so instead of a
+                    // silent empty home. No credentials = logged out: stay quiet.
+                    if (user.length > 0 && pass.length > 0) {
+                        [strongSelf showSignInFailed];
+                    }
                 } else {
-                    [strongSelf showErrorAlertWithMessage:error.localizedDescription];
+                    [strongSelf showDashboardError:error];
                 }
                 return;
             }
@@ -3476,6 +3835,7 @@ array, and add a new row to the table view
 }
 
 - (void)applyDashboard:(Dashboard *)dashboard wantsAvatars:(BOOL)wantsToSeeAvatars {
+    self.signInAlertMuted = NO;
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     [defaults setBool:YES forKey:@"registrationSuccess"];
 
@@ -3563,7 +3923,7 @@ array, and add a new row to the table view
               collapsed:sentInvitationsCollapsed
                  setter:^(NSMutableArray *items) { [self.player setSentInvitations:items]; }];
     [self updateSection:INVITATIONSSECTION
-               newItems:[dashboard.invitations mutableCopy]
+               newItems:[self invitationsExcludingPendingDecline:dashboard.invitations]
                oldItems:[self.player invitations]
               collapsed:invitationsReceivedCollapsed
                  setter:^(NSMutableArray *items) { [self.player setInvitations:items]; }];
@@ -3685,8 +4045,66 @@ array, and add a new row to the table view
                            withObject:nil];
 }
 
+- (void)openBoardForGame:(Game *)game active:(BOOL)active {
+    [self performSegueWithIdentifier:@"gameTap" sender:self];
+    [boardController setGame:game];
+    [boardController setActiveGame:active];
+    [boardController replayGame];
+    [[boardController boardTapRecognizer] setEnabled:YES];
+}
+
+/// The dashboard Game for gid (fully filled by the dashboard), or nil.
+- (Game *)dashboardGameForID:(NSString *)gid isActive:(BOOL *)isActive {
+    for (Game *game in [self.player activeGames]) {
+        if ([[game gameID] isEqualToString:gid]) {
+            *isActive = YES;
+            return game;
+        }
+    }
+    for (Game *game in [self.player nonActiveGames]) {
+        if ([[game gameID] isEqualToString:gid]) {
+            *isActive = NO;
+            return game;
+        }
+    }
+    return nil;
+}
+
+/// X22: a notification tap opens its game. Your-turn games open playable;
+/// opponent's-turn games open read-only. A game not on the dashboard is never
+/// opened from its bare ID (BoardViewController needs dashboard fields such as
+/// remainingTime and setID): the dashboard is refreshed once, the game opens if
+/// it now appears, otherwise home stays and a banner explains.
+- (void)openBoardForGameID:(NSString *)gid {
+    BOOL active = NO;
+    Game *game = [self dashboardGameForID:gid isActive:&active];
+    if (game) {
+        self.notificationGameIDAfterRefresh = nil;
+        [self openBoardForGame:game active:active];
+        return;
+    }
+    if (![self.notificationGameIDAfterRefresh isEqualToString:gid]) {
+        self.notificationGameIDAfterRefresh = gid; // look again after one refresh
+        [self refreshDashboard];
+        return;
+    }
+    self.notificationGameIDAfterRefresh = nil; // already refreshed once: stop
+    [PenteBanner showNotificationInViewController:self.navigationController
+                                            title:NSLocalizedString(@"Game not in your list", nil)
+                                         subtitle:NSLocalizedString(@"It may have finished. Finished games "
+                                                                    @"are on pente.org.",
+                                                                    nil)
+                                             type:PenteBannerTypeMessage
+                                         duration:PenteBannerDurationAutomatic
+                             canBeDismissedByUser:YES];
+}
+
 - (void)parseMessages {
 
+    // F3: snapshot before the arms below; openBoardForGameID: may set the
+    // property in this same pass, and that must not trigger the follow-up now.
+    NSString *gameIDToRecheck = self.notificationGameIDAfterRefresh;
+    BOOL openAcceptedAfterRefresh = self.openAcceptedGameAfterRefresh;
     PenteNavigationViewController *navController =
         (PenteNavigationViewController *)self.navigationController;
     if (navController.receivedNotification) {
@@ -3694,23 +4112,9 @@ array, and add a new row to the table view
 
         Game *notificationGame;
         if ([[navController receivedNotification] objectForKey:@"gameID"]) {
-            Game *notificationGame;
-            for (notificationGame in [self.player activeGames]) {
-                if ([[notificationGame gameID]
-                        isEqualToString:[[navController receivedNotification]
-                                            objectForKey:@"gameID"]]) {
-                    break;
-                }
-            }
-            if ([[notificationGame gameID]
-                    isEqualToString:[[navController receivedNotification]
-                                        objectForKey:@"gameID"]]) {
-                [self performSegueWithIdentifier:@"gameTap" sender:self];
-                [boardController setGame:notificationGame];
-                [boardController setActiveGame:YES];
-                [boardController replayGame];
-                [[boardController boardTapRecognizer] setEnabled:YES];
-            }
+            [self openBoardForGameID:
+                      [NSString stringWithFormat:@"%@", [[navController receivedNotification]
+                                                            objectForKey:@"gameID"]]];
         } else if ([[navController receivedNotification]
                        objectForKey:@"setID"]) {
             long idx = 0;
@@ -3854,6 +4258,16 @@ array, and add a new row to the table view
                     }
                 }
             }
+        } else if ([[navController receivedNotification]
+                       objectForKey:@"liveBroadCastPlayer"] &&
+                   [[navController receivedNotification]
+                       objectForKey:@"liveBroadCastGame"]) {
+            // X22: a live-room invite opens the live lobby.
+            if (![self.navigationController.topViewController
+                    isKindOfClass:[LobbyViewController class]]) {
+                LobbyViewController *vc = [[LobbyViewController alloc] init];
+                [self.navigationController pushViewController:vc animated:YES];
+            }
         }
     } else {
         NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
@@ -3892,6 +4306,19 @@ array, and add a new row to the table view
         }
     }
     [navController setReceivedNotification:nil];
+    if (self.navigationController.topViewController == self) {
+        if (gameIDToRecheck) {
+            [self openBoardForGameID:gameIDToRecheck];
+        }
+        if (openAcceptedAfterRefresh) {
+            [self openAcceptedGame];
+        }
+    } else if (gameIDToRecheck || openAcceptedAfterRefresh) {
+        // Home is not on screen (the user moved on): drop the follow-ups
+        // rather than pull them out of where they are.
+        self.notificationGameIDAfterRefresh = nil;
+        self.openAcceptedGameAfterRefresh = NO;
+    }
     [[UNUserNotificationCenter currentNotificationCenter]
         removeAllPendingNotificationRequests];
     long badgeNr = 0;
@@ -3957,11 +4384,13 @@ array, and add a new row to the table view
     UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.backgroundColor = [UIColor clearColor];
     //    button.titleLabel.font = [UIFont boldSystemFontOfSize:17];
-    [button setImage:[UIImage imageNamed:@"newmessage.png"]
+    [button setImage:[[UIImage imageNamed:@"newmessage.png"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
     [button setTitle:NSLocalizedString(@" new message", nil)
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     [button addTarget:self
                   action:@selector(toComposer)
         forControlEvents:UIControlEventTouchUpInside];
@@ -3971,11 +4400,13 @@ array, and add a new row to the table view
     [buttonsArray addObject:button];
     button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.backgroundColor = [UIColor clearColor];
-    [button setImage:[UIImage imageNamed:@"showstats.png"]
+    [button setImage:[[UIImage imageNamed:@"showstats.png"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
     [button setTitle:NSLocalizedString(@" my ratings", nil)
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     [button addTarget:self
                   action:@selector(showStats)
         forControlEvents:UIControlEventTouchUpInside];
@@ -3987,11 +4418,13 @@ array, and add a new row to the table view
     [buttonsArray addObject:button];
     button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.backgroundColor = [UIColor clearColor];
-    [button setImage:[UIImage imageNamed:@"onlineUsers.png"]
+    [button setImage:[[UIImage imageNamed:@"onlineUsers.png"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
     [button setTitle:NSLocalizedString(@" online players", nil)
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     [button addTarget:self
                   action:@selector(showOnlinePlayers)
         forControlEvents:UIControlEventTouchUpInside];
@@ -4016,11 +4449,13 @@ array, and add a new row to the table view
     [buttonsArray addObject:button];
     button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.backgroundColor = [UIColor clearColor];
-    [button setImage:[UIImage imageNamed:@"footprint"]
+    [button setImage:[[UIImage imageNamed:@"footprint"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
     [button setTitle:NSLocalizedString(@" social", nil)
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     [button addTarget:self
                   action:@selector(toSocial)
         forControlEvents:UIControlEventTouchUpInside];
@@ -4218,9 +4653,11 @@ array, and add a new row to the table view
     button.backgroundColor = [UIColor clearColor];
     [button setTitle:NSLocalizedString(@" server AI", nil)
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
-    [button setImage:[UIImage imageNamed:@"server.png"]
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
+    [button setImage:[[UIImage imageNamed:@"server.png"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
     [button addTarget:self
                   action:@selector(toAIInvitations)
         forControlEvents:UIControlEventTouchUpInside];
@@ -4232,10 +4669,12 @@ array, and add a new row to the table view
     button.backgroundColor = [UIColor clearColor];
     [button setTitle:NSLocalizedString(@" onboard AI", nil)
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     button.backgroundColor = [UIColor clearColor];
-    [button setImage:[UIImage imageNamed:@"computer.png"]
+    [button setImage:[[UIImage imageNamed:@"computer.png"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
     [button addTarget:self
                   action:@selector(toMMAI)
         forControlEvents:UIControlEventTouchUpInside];
@@ -4248,10 +4687,12 @@ array, and add a new row to the table view
     button.backgroundColor = [UIColor clearColor];
     [button setTitle:NSLocalizedString(@" humans", nil)
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     button.backgroundColor = [UIColor clearColor];
-    [button setImage:[UIImage imageNamed:@"person.png"]
+    [button setImage:[[UIImage imageNamed:@"person.png"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
     [button addTarget:self
                   action:@selector(toRegularInvitations)
         forControlEvents:UIControlEventTouchUpInside];
@@ -4263,9 +4704,11 @@ array, and add a new row to the table view
     button = [UIButton buttonWithType:UIButtonTypeCustom];
     [button setTitle:NSLocalizedString(@" database", nil)
             forState:UIControlStateNormal];
-    [button setImage:[UIImage imageNamed:@"database.png"]
+    [button setImage:[[UIImage imageNamed:@"database.png"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     button.backgroundColor = [UIColor clearColor];
     //    if (player && ![self.player subscriber]) {
     //        [button setAlpha:0.5f];
@@ -4284,9 +4727,11 @@ array, and add a new row to the table view
     button = [UIButton buttonWithType:UIButtonTypeCustom];
     [button setTitle:NSLocalizedString(@" Live Games", nil)
             forState:UIControlStateNormal];
-    [button setImage:[UIImage imageNamed:@"lightning"]
+    [button setImage:[[UIImage imageNamed:@"lightning"]
+            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
             forState:UIControlStateNormal];
-    [button setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    button.tintColor = [UIColor labelColor];
+    [button setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
     button.backgroundColor = [UIColor clearColor];
     //    if (player && ![self.player subscriber]) {
     //        [button setAlpha:0.5f];

@@ -80,8 +80,11 @@
 // An empty implementation adversely affects performance during animation.
 - (void)drawRect:(CGRect)rect {
     CGContextRef context = UIGraphicsGetCurrentContext();
-    CGContextSetLineWidth(context, 1.2);
-    CGContextSetStrokeColorWithColor(context, [UIColor blackColor].CGColor);
+    // V7: 1 pt grid lines and filled star points at 70% black, 2 pt border.
+    UIColor *gridColor = [UIColor colorWithWhite:0.0 alpha:0.7];
+    CGContextSetLineWidth(context, 1.0);
+    CGContextSetStrokeColorWithColor(context, gridColor.CGColor);
+    CGContextSetFillColorWithColor(context, gridColor.CGColor);
     float margin = self.bounds.size.width / (2 * gridSize);
     // draw the grid
     for (int i = 0; i < gridSize; ++i) {
@@ -94,6 +97,10 @@
                                 self.bounds.size.width - margin);
         CGContextStrokePath(context);
     }
+    CGContextSetLineWidth(context, 2.0);
+    CGContextStrokeRect(context, CGRectMake(margin, margin,
+                                            self.bounds.size.width - 2 * margin,
+                                            self.bounds.size.width - 2 * margin));
     CGRect circle;
     if (go) {
         int c = gridSize / 2, l = 3;
@@ -156,39 +163,29 @@
             int col = starPoints[s] % gridSize;
             int row = starPoints[s] / gridSize;
             CGRect star =
-                CGRectMake(margin + 2 * col * margin - margin / 2,
-                           margin + 2 * row * margin - margin / 2, margin,
-                           margin);
+                CGRectMake(margin + 2 * col * margin - margin / 3,
+                           margin + 2 * row * margin - margin / 3,
+                           2 * margin / 3, 2 * margin / 3);
             CGContextAddEllipseInRect(context, star);
-            CGContextStrokePath(context);
+            CGContextFillPath(context);
         }
     } else {
-        // draw the 5 little special circles
-        CGRect circle =
-            CGRectMake(margin + 12 * margin - margin / 2,
-                       margin + 12 * margin - margin / 2, margin, margin);
-        CGContextAddEllipseInRect(context, circle);
-        CGContextStrokePath(context);
-        circle.origin.x =
-            self.bounds.size.width - margin - 12 * margin - margin / 2;
-        CGContextAddEllipseInRect(context, circle);
-        CGContextStrokePath(context);
-        circle.origin.x =
-            self.bounds.size.width - margin - 12 * margin - margin / 2;
-        circle.origin.y =
-            self.bounds.size.width - margin - 12 * margin - margin / 2;
-        CGContextAddEllipseInRect(context, circle);
-        CGContextStrokePath(context);
-        circle.origin.x = margin + 12 * margin - margin / 2;
-        circle.origin.y =
-            self.bounds.size.width - margin - 12 * margin - margin / 2;
-        CGContextAddEllipseInRect(context, circle);
-        CGContextStrokePath(context);
-        circle.origin.x = self.bounds.size.width / 2 - margin / 2;
-        circle.origin.y = self.bounds.size.width / 2 - margin / 2;
-        CGContextAddEllipseInRect(context, circle);
-        CGContextStrokePath(context);
+        // draw the 5 star points (filled, V7); on 19x19 cols/rows {6, 9, 12}
+        float far = gridSize - 7, mid = (gridSize - 1) / 2.0f;
+        float starPoints[5][2] = {{6, 6}, {far, 6}, {far, far}, {6, far}, {mid, mid}};
+        for (int s = 0; s < 5; ++s) {
+            CGRect star = CGRectMake(
+                margin + 2 * starPoints[s][0] * margin - margin / 3,
+                margin + 2 * starPoints[s][1] * margin - margin / 3,
+                2 * margin / 3, 2 * margin / 3);
+            CGContextAddEllipseInRect(context, star);
+            CGContextFillPath(context);
+        }
     }
+    // Stones and markers below keep their previous drawing state.
+    CGContextSetLineWidth(context, 1.2);
+    CGContextSetStrokeColorWithColor(context, [UIColor blackColor].CGColor);
+    CGContextSetFillColorWithColor(context, [UIColor blackColor].CGColor);
     // draw the game
 
     for (int i = 0; i < gridSize; ++i) {

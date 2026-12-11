@@ -26,6 +26,7 @@
 #import "PenteGame.h"
 #import "penteLive-Swift.h"
 #import "PenteBanner.h"
+#import "PenteAlert.h"
 #import <QuartzCore/QuartzCore.h>
 
 // GADBannerView *bannerView_;
@@ -35,6 +36,7 @@
     int finalMove, whiteCaptures, blackCaptures, lastMove;
     char coordinateLetters[19];
     BOOL aiThinking;
+    BOOL humanMoved;
     // Canonical variant-aware Swift referee (bridged via penteLive-Swift.h).
     // Its ruleset is fixed at init, so it is (re)created whenever the chosen
     // variant changes; `currentVariant` tracks what `penteGame` was built for.
@@ -127,7 +129,7 @@
     UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.backgroundColor = [UIColor clearColor];
     button.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-    [button setTitleColor:[UIColor blueColor] forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor systemBlueColor] forState:UIControlStateNormal];
     [button setTitle:NSLocalizedString(@"  start game  ", nil)
             forState:UIControlStateNormal];
     [button addTarget:self
@@ -160,15 +162,18 @@
         initWithFrame:CGRectMake(2, blackStoneCaptures.frame.origin.y + 3,
                                  self.view.bounds.size.width - 4,
                                  blackStoneCaptures.frame.origin.y - 3)];
-    [playerStats setAlpha:0.90];
-    [playerStats setBackgroundColor:[UIColor colorWithRed:0.98f
-                                                    green:0.98f
-                                                     blue:0.98f
-                                                    alpha:0.95]];
+    // V2: transparent web view over a system background (HEADERSTRING sets
+    // color-scheme, so WebKit draws dark-mode text itself).
+    [playerStats setOpaque:NO];
+    [playerStats setBackgroundColor:[UIColor clearColor]];
+    playerStats.scrollView.backgroundColor = [UIColor clearColor];
+    self.view.backgroundColor = [UIColor systemBackgroundColor];
+    self.whiteCapturesCountLabel.textColor = [UIColor labelColor];
+    self.blackCapturesCountLabel.textColor = [UIColor labelColor];
     playerStats.clipsToBounds = YES;
     playerStats.layer.cornerRadius = 1.0f;
     playerStats.layer.borderWidth = 1.0f;
-    playerStats.layer.borderColor = [[UIColor grayColor] CGColor];
+    playerStats.layer.borderColor = [[UIColor separatorColor] resolvedColorWithTraitCollection:self.traitCollection].CGColor;
     //    receivedMessageView.contentInset = UIEdgeInsetsMake(7.0,7.0,0,0.0);
     [playerStats setUserInteractionEnabled:YES];
     //    [playerStats.scrollView setScrollEnabled:NO];
@@ -257,7 +262,28 @@
     //    UIInterfaceOrientationLandscapeRight | UIInterfaceOrientationPortrait;
 }
 
+// X7: restarting throws the onboard AI game away, so ask once the player has
+// placed a stone in this game.
 - (void)startGame:(id)sender {
+    if (aiPlayer == nil || !humanMoved) {
+        [self startNewGame:sender];
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [PenteAlert showWithTitle:NSLocalizedString(@"Restart this game?", nil)
+                       message:NSLocalizedString(@"The current game against the AI will be lost.", nil)
+             cancelButtonTitle:NSLocalizedString(@"Keep playing", nil)
+             otherButtonTitles:@[ NSLocalizedString(@"Restart", nil) ]
+        destructiveButtonIndex:1
+                       handler:^(NSInteger buttonIndex) {
+                           if (buttonIndex == 1) {
+                               [weakSelf startNewGame:sender];
+                           }
+                       }];
+}
+
+- (void)startNewGame:(id)sender {
+    humanMoved = NO;
     aiThinking = NO;
     [((UIButton *)sender) setTitle:NSLocalizedString(@"restart game", nil)
                           forState:UIControlStateNormal];
@@ -394,6 +420,7 @@
             finalMove = 19 * i + j;
 
             [aiPlayer addMove:finalMove];
+            humanMoved = YES; // X7
             [self replayGame:[[aiPlayer moves] count]];
             // Launch the AI only when the game is still live AND the next move
             // belongs to the AI. For multi-stone turns (Connect6) the human's

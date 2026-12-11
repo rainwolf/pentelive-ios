@@ -210,15 +210,19 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
     rect.size.width = rect.size.height;
     rect.origin.x = board.frame.size.width - rect.size.width - 10;
     [lockButton setTitle:nil forState:UIControlStateNormal];
+    // V3: black outline icon; template + labelColor so it shows in dark mode.
+    lockButton.tintColor = [UIColor labelColor];
     [lockButton setFrame:rect];
     [lockButton addTarget:self
                    action:@selector(toggleBoardLock:)
          forControlEvents:UIControlEventTouchUpInside];
     if ([[NSUserDefaults standardUserDefaults] boolForKey:@"notBack2Dash"]) {
-        [lockButton setImage:[UIImage imageNamed:@"lock.png"]
+        [lockButton setImage:[[UIImage imageNamed:@"lock.png"]
+                       imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
                     forState:UIControlStateNormal];
     } else {
-        [lockButton setImage:[UIImage imageNamed:@"unlock.png"]
+        [lockButton setImage:[[UIImage imageNamed:@"unlock.png"]
+                       imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
                     forState:UIControlStateNormal];
     }
     [self.view addSubview:lockButton];
@@ -272,7 +276,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
     self.renjuPassButton2.frame = rect;
     [self.renjuPassButton2 setTitle:NSLocalizedString(@"PASS", nil)
                            forState:UIControlStateNormal];
-    [self.renjuPassButton2 setTitleColor:[UIColor blueColor]
+    [self.renjuPassButton2 setTitleColor:[UIColor systemBlueColor]
                                 forState:UIControlStateNormal];
     [self.renjuPassButton2 addTarget:self
                               action:@selector(renjuPassTapped:)
@@ -285,7 +289,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
     self.renjuDrawButton.frame = rect;
     [self.renjuDrawButton setTitle:NSLocalizedString(@"DRAW?", nil)
                           forState:UIControlStateNormal];
-    [self.renjuDrawButton setTitleColor:[UIColor blueColor]
+    [self.renjuDrawButton setTitleColor:[UIColor systemBlueColor]
                                forState:UIControlStateNormal];
     [self.renjuDrawButton addTarget:self
                              action:@selector(toggleDrawOffer:)
@@ -302,15 +306,19 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                                  self.view.bounds.size.width - 4,
                                  submitButton.frame.origin.y - 3)];
     [playerStats setNavigationDelegate:self];
-    [playerStats setAlpha:0.90];
-    [playerStats setBackgroundColor:[UIColor colorWithRed:0.98f
-                                                    green:0.98f
-                                                     blue:0.98f
-                                                    alpha:0.95]];
+    // V2: transparent web view over a system background (HEADERSTRING sets
+    // color-scheme, so WebKit draws dark-mode text itself).
+    [playerStats setOpaque:NO];
+    [playerStats setBackgroundColor:[UIColor clearColor]];
+    playerStats.scrollView.backgroundColor = [UIColor clearColor];
+    self.view.backgroundColor = [UIColor systemBackgroundColor];
+    self.whiteCapturesCountLabel.textColor = [UIColor labelColor];
+    self.blackCapturesCountLabel.textColor = [UIColor labelColor];
+    self.dPenteChoiceLabel.textColor = [UIColor labelColor];
     playerStats.clipsToBounds = YES;
     playerStats.layer.cornerRadius = 1.0f;
     playerStats.layer.borderWidth = 1.0f;
-    playerStats.layer.borderColor = [[UIColor grayColor] CGColor];
+    playerStats.layer.borderColor = [[UIColor separatorColor] resolvedColorWithTraitCollection:self.traitCollection].CGColor;
     //    receivedMessageView.contentInset = UIEdgeInsetsMake(7.0,7.0,0,0.0);
     [playerStats setUserInteractionEnabled:YES];
     [playerStats.scrollView setScrollEnabled:NO];
@@ -2245,14 +2253,49 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
              if (!strongSelf)
                  return;
              [strongSelf->spinner stopAnimating];
-             if (error) {
-                 [PenteAlert
-                         showWithTitle:NSLocalizedString(@"Error", nil)
-                               message:[NSString stringWithFormat:
-                                                     NSLocalizedString(
-                                                         @"Reason: %@", nil),
-                                                     error.localizedDescription]
-                     cancelButtonTitle:@"OK"];
+             [strongSelf->spinner setHidden:YES];
+             // X10: PenteHTTPClient reports HTTP 4xx/5xx as an error but still
+             // passes the body. That is a server answer: fall through to the
+             // status/body checks below (Renju rejection text, generic refusal).
+             if (error && ![PenteErrors isHTTPStatusError:error response:response]) {
+                 if (![PenteErrors wasCertainlyNotSent:error]) {
+                     // X10: timeout, dropped connection or other unknown outcome.
+                     // The server may have applied the move. Never resend
+                     // blindly: reload the dashboard (server truth) and let the
+                     // player reopen the game.
+                     [PenteAlert
+                             showWithTitle:NSLocalizedString(@"Move not confirmed", nil)
+                                   message:NSLocalizedString(
+                                               @"pente.org did not answer in time, so your "
+                                               @"move may or may not have been played. Your "
+                                               @"games will be reloaded; open this game again "
+                                               @"to check.",
+                                               nil)
+                         cancelButtonTitle:NSLocalizedString(@"OK", nil)
+                         otherButtonTitles:nil
+                                   handler:^(NSInteger buttonIndex) {
+                                       __strong typeof(weakSelf) s = weakSelf;
+                                       if (!s) return;
+                                       PenteNavigationViewController *nav =
+                                           (PenteNavigationViewController *)s.navigationController;
+                                       [nav setDidMove:YES];
+                                       [nav popToRootViewControllerAnimated:YES];
+                                   }];
+                     return;
+                 }
+                 // The request did not reach the server: keep the staged move,
+                 // re-enable Submit and offer Retry.
+                 [strongSelf->submitButton setEnabled:YES];
+                 [PenteAlert showWithTitle:NSLocalizedString(@"Move not sent", nil)
+                                   message:[PenteErrors messageFor:error]
+                         cancelButtonTitle:NSLocalizedString(@"Cancel", nil)
+                         otherButtonTitles:@[ NSLocalizedString(@"Retry", nil) ]
+                                   handler:^(NSInteger buttonIndex) {
+                                       __strong typeof(weakSelf) s = weakSelf;
+                                       if (s && buttonIndex == 1) {
+                                           [s submitMove:s->submitButton];
+                                       }
+                                   }];
                  return;
              }
              NSInteger status =
@@ -2280,17 +2323,46 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                     [body containsString:@"decision"] ||
                     [body containsString:@"Selected"])));
              if (rejected) {
+                 [strongSelf->submitButton setEnabled:YES];
+                 // The refusal arrives as MoveServlet's HTML error page: show
+                 // only the server's reason from it.
+                 NSString *reason =
+                     [PenteErrors serverFailureTextIn:body prefix:@"Error:"] ?: body;
                  [PenteAlert
                          showWithTitle:NSLocalizedString(@"Move rejected", nil)
-                               message:body.length
-                                           ? body
+                               message:reason.length
+                                           ? reason
                                            : NSLocalizedString(
                                                  @"Renju move rejected.", nil)
                      cancelButtonTitle:@"OK"];
                  return;
              }
+             if (status >= 400 || error) {
+                 // X10: any other server refusal is not a success either. The
+                 // server answered, so no Retry: the player reloads the game.
+                 [strongSelf->submitButton setEnabled:YES];
+                 [PenteAlert showWithTitle:NSLocalizedString(@"Move not sent", nil)
+                                   message:NSLocalizedString(
+                                               @"pente.org could not accept this move. "
+                                               @"Reload the game and try again.",
+                                               nil)
+                         cancelButtonTitle:NSLocalizedString(@"OK", nil)];
+                 return;
+             }
+             // X10: MoveServlet refuses with HTTP 200 and an error page (e.g.
+             // "Invalid game, game not active." when the game ended meanwhile);
+             // only a redirect to the empty page means the move was stored.
+             NSString *refusal = [PenteErrors tbMoveRefusalWithBody:body url:response.URL];
+             if (refusal) {
+                 [strongSelf->submitButton setEnabled:YES];
+                 [PenteAlert showWithTitle:NSLocalizedString(@"Move not sent", nil)
+                                   message:refusal
+                         cancelButtonTitle:NSLocalizedString(@"OK", nil)];
+                 return;
+             }
              strongSelf.drawArmed = NO; // consumed by this submitted move
              [strongSelf updateRenjuTbButtons];
+             [NotificationPermission askInContext];
              [strongSelf cleanUp];
          }];
 }
@@ -4326,12 +4398,14 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
     BOOL locked =
         [[NSUserDefaults standardUserDefaults] boolForKey:@"notBack2Dash"];
     if (locked) {
-        [button setImage:[UIImage imageNamed:@"unlock.png"]
+        [button setImage:[[UIImage imageNamed:@"unlock.png"]
+                       imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
                 forState:UIControlStateNormal];
         [[NSUserDefaults standardUserDefaults] setBool:NO
                                                 forKey:@"notBack2Dash"];
     } else {
-        [button setImage:[UIImage imageNamed:@"lock.png"]
+        [button setImage:[[UIImage imageNamed:@"lock.png"]
+                       imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
                 forState:UIControlStateNormal];
         [[NSUserDefaults standardUserDefaults] setBool:YES
                                                 forKey:@"notBack2Dash"];

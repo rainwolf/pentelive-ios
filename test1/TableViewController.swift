@@ -10,6 +10,7 @@ import UIKit
 
 class TableNavigationBar: UINavigationBar {
     override func layoutSubviews() {
+        tintBarButtonItems()
         super.layoutSubviews()
 
 //        for view in  {
@@ -17,6 +18,28 @@ class TableNavigationBar: UINavigationBar {
 //                view.layoutMargins = .zero
 //            }
 //        }
+    }
+
+    /// V4: on iOS 26 the glass bar buttons ignore the bar's tintColor (and the
+    /// UIBarButtonItem appearance proxy); only an item's own tintColor colours
+    /// its glyph. Give every item without its own tint the brand green. Runs on
+    /// each layout, so items a screen adds later are covered too. Earlier iOS
+    /// versions still follow the bar's tintColor.
+    private func tintBarButtonItems() {
+        guard #available(iOS 26.0, *) else { return }
+        for navItem in items ?? [] {
+            // The back button is drawn from the previous item's backBarButtonItem;
+            // give that item an explicit, untitled one so it can carry the tint
+            // too (untitled keeps the chevron-only look of the implicit one).
+            if navItem !== topItem, navItem.backBarButtonItem == nil {
+                navItem.backBarButtonItem = UIBarButtonItem(title: nil, style: .plain, target: nil, action: nil)
+            }
+            let barItems = (navItem.leftBarButtonItems ?? []) + (navItem.rightBarButtonItems ?? [])
+                + [navItem.backBarButtonItem].compactMap { $0 }
+            for item in barItems where item.tintColor == nil {
+                item.tintColor = PenteColors.brandGreen
+            }
+        }
     }
 }
 
@@ -101,15 +124,15 @@ class TableViewController: UIViewController, UITextFieldDelegate, UIGestureRecog
         view.addSubview(textField)
         playButton.setTitle(NSLocalizedString("play", comment: ""), for: .normal)
         playButton.titleLabel?.font = UIFont.boldSystemFont(ofSize: 25)
-        playButton.setTitleColor(UIColor.blue, for: .normal)
+        playButton.setTitleColor(PenteColors.actionBlue, for: .normal)
         playButton.addTarget(self, action: #selector(play), for: .touchUpInside)
         renjuPassButton.setTitle(NSLocalizedString("PASS", comment: ""), for: .normal)
         renjuPassButton.titleLabel?.font = UIFont.boldSystemFont(ofSize: 20)
-        renjuPassButton.setTitleColor(UIColor.blue, for: .normal)
+        renjuPassButton.setTitleColor(PenteColors.actionBlue, for: .normal)
         renjuPassButton.addTarget(self, action: #selector(renjuPass), for: .touchUpInside)
         renjuDrawButton.setTitle(NSLocalizedString("DRAW?", comment: ""), for: .normal)
         renjuDrawButton.titleLabel?.font = UIFont.boldSystemFont(ofSize: 20)
-        renjuDrawButton.setTitleColor(UIColor.blue, for: .normal)
+        renjuDrawButton.setTitleColor(PenteColors.actionBlue, for: .normal)
         renjuDrawButton.addTarget(self, action: #selector(toggleDrawOffer), for: .touchUpInside)
 
         let optionsItem = UIBarButtonItem(image: UIImage(named: "cancel"), style: .plain, target: self, action: #selector(showOptions))
@@ -525,8 +548,7 @@ class TableViewController: UIViewController, UITextFieldDelegate, UIGestureRecog
             }
             alertController.addAction(cancelAction)
             let resignAction = UIAlertAction(title: NSLocalizedString("resign game", comment: ""), style: .destructive) { _ in
-                let event = ["dsgResignTableEvent": ["player": self.me, "table": self.table.table, "time": 0] as [String: Any]]
-                self.socket.sendEvent(eventDictionary: event)
+                self.confirmResign()
             }
             alertController.addAction(resignAction)
             let dismissAction = UIAlertAction(title: NSLocalizedString("dismiss", comment: ""), style: .cancel) { _ in
@@ -539,6 +561,23 @@ class TableViewController: UIViewController, UITextFieldDelegate, UIGestureRecog
             present(alertController, animated: true)
 //            print("kitten")
         }
+    }
+
+    /// X7: resigning is final, so ask once more. The server decides the result;
+    /// this only sends the same dsgResignTableEvent after a second tap.
+    func confirmResign() {
+        let opponent = table.seats.values.map(\.name).first { $0 != me }
+        let title = opponent.map { String(format: NSLocalizedString("Resign vs %@?", comment: ""), $0) }
+            ?? NSLocalizedString("Resign this game?", comment: "")
+        let alert = UIAlertController(title: title,
+                                      message: NSLocalizedString("This counts as a loss.", comment: ""),
+                                      preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: NSLocalizedString("Keep playing", comment: ""), style: .cancel))
+        alert.addAction(UIAlertAction(title: NSLocalizedString("Resign", comment: ""), style: .destructive) { _ in
+            let event = ["dsgResignTableEvent": ["player": self.me, "table": self.table.table, "time": 0] as [String: Any]]
+            self.socket.sendEvent(eventDictionary: event)
+        })
+        present(alert, animated: true)
     }
 
     @objc func showPlayersOptions() {
@@ -704,6 +743,8 @@ class TableViewController: UIViewController, UITextFieldDelegate, UIGestureRecog
     func setDrawArmed(_ armed: Bool) {
         drawArmed = armed
         renjuDrawButton.backgroundColor = armed ? UIColor.systemGreen : UIColor.clear
+        // Black on systemGreen is ~9-10:1 in both modes; the unarmed blue is too faint on green.
+        renjuDrawButton.setTitleColor(armed ? UIColor.black : PenteColors.actionBlue, for: .normal)
     }
 
     // Live, post-opening renju position where it is my move: PASS/DRAW? are meaningful.
