@@ -103,8 +103,8 @@ cat >&2 <<EOF
 $(sed 's/^/    /' <<<"$notes")
 
 EOF
-ask "Submit to the App Store? [y/N] "
-[[ $REPLY == [yY] ]] || die "aborted, nothing changed"
+ask "Submit to the App Store? [Y/n] "
+[[ -z $REPLY || $REPLY == [yY] ]] || die "aborted, nothing changed"
 
 # The notes go as one argv element; fastlane splits key:value on the first ':' only, so newlines survive.
 if bundle exec fastlane release "version:$version" "changelog:$notes"; then :; else
