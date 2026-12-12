@@ -33,6 +33,8 @@
 // derives the same flag via `developmentEnabled()`. Flip the macro only.
 BOOL developmentEnabled(void);
 
+@class GameKind;
+
 @interface Game : NSObject {
     NSString *gameID, *setID, *gameType, *opponentName, *opponentRating,
         *myColor, *remainingTime, *ratedNot, *privateGame, *localizedTime,
@@ -43,6 +45,9 @@ BOOL developmentEnabled(void);
 @property(nonatomic, retain) NSString *gameID;
 @property(nonatomic, retain) NSString *setID;
 @property(nonatomic, retain) NSString *gameType;
+/// Resolved identity of `gameType`, cached and recomputed whenever `gameType`
+/// changes (never nil; a nil gameType yields a kind where every check is NO).
+@property(nonatomic, readonly) GameKind *gameKind;
 @property(nonatomic, retain) NSString *opponentName;
 @property(nonatomic, retain) NSString *opponentRating;
 @property(nonatomic, retain) NSString *myColor;

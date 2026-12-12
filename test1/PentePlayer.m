@@ -14,6 +14,11 @@
 // can't import the macro, derives the same flag via `developmentEnabled()`.
 BOOL developmentEnabled(void) { return development; }
 
+@interface Game () {
+    GameKind *_gameKindCache;
+}
+@end
+
 @implementation Game
 @synthesize setID;
 @synthesize gameID;
@@ -28,6 +33,21 @@ BOOL developmentEnabled(void) { return development; }
 @synthesize privateGame;
 @synthesize nameColor;
 @synthesize crown;
+
+// Derived from `gameType` on read and rebuilt whenever the cached raw string no
+// longer equals the current one, so every writer (setter, Swift property set,
+// KVC, direct ivar) is covered and the kind can never be stale. A nil gameType
+// maps to "": every legacy check on nil was NO, and every check on "" is NO.
+- (GameKind *)gameKind {
+    @synchronized(self) {
+        NSString *raw = gameType ?: @"";
+        if (_gameKindCache == nil ||
+            ![_gameKindCache.rawGameType isEqualToString:raw]) {
+            _gameKindCache = [[GameKind alloc] initWithGameType:raw];
+        }
+        return _gameKindCache;
+    }
+}
 
 - (NSString *)localizedTimeString {
     if (!localizedTime) {
