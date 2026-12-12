@@ -607,7 +607,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
         }
         return;
     }
-    if ([game.gameType hasPrefix:@"Swap2-"]) {
+    if (game.gameKind.hasSwap2Prefix) {
         dPenteChoice = NO;
         finalMove = 0;
         swap2PlayP1 = YES;
@@ -693,7 +693,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
         }
         return;
     }
-    if ([game.gameType hasPrefix:@"Swap2-"]) {
+    if (game.gameKind.hasSwap2Prefix) {
         [player1Button setHidden:YES];
         [player2Button setHidden:YES];
         [dPenteChoiceLabel setHidden:YES];
@@ -784,7 +784,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
         whiteCaptures = 0;
         blackCaptures = 0;
         ++lastMove;
-        if ([[self.game gameType] isEqualToString:@"Connect6"]) {
+        if (self.game.gameKind.isConnect6Exact) {
             ++lastMove;
         }
         [self replayGame:lastMove];
@@ -1300,6 +1300,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
 }
 
 - (IBAction)boardTap:(UILongPressGestureRecognizer *)recognizer {
+    GameKind *kind = self.game.gameKind;
     if (dPenteChoice && [submitButton isHidden]) {
         return;
     }
@@ -1645,14 +1646,13 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
             stone.center = CGPointMake(cellSize * j + cellSize / 2,
                                        cellSize * i + cellSize / 2);
 
-            if (!([[self.game gameType] isEqualToString:@"Connect6"] &&
+            if (!(kind.isConnect6Exact &&
                   (connect6Move1 == -1)) &&
                 !(dPenteOpening &&
-                  ([[self.game gameType] isEqualToString:@"D-Pente"] ||
-                   [[self.game gameType] isEqualToString:@"DK-Pente"]) &&
+                  (kind.isDOrDKPenteExact) &&
                   (dPenteMove3 == -1))) {
                 [submitButton setEnabled:YES];
-                if ([[self.game gameType] isEqualToString:@"Connect6"]) {
+                if (kind.isConnect6Exact) {
                     [submitButton
                         setTitle:[NSString
                                      stringWithFormat:
@@ -1663,9 +1663,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                                          coordinateLetters[finalMove % gridSize],
                                          gridSize - (finalMove / gridSize)]
                         forState:UIControlStateNormal];
-                } else if (([[self.game gameType] isEqualToString:@"D-Pente"] ||
-                            [[self.game gameType]
-                                isEqualToString:@"DK-Pente"]) &&
+                } else if ((kind.isDOrDKPenteExact) &&
                            dPenteOpening) {
                     [submitButton
                         setTitle:[NSString
@@ -1697,7 +1695,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
             }
 
             [stone setHidden:NO];
-            if ([[self.game gameType] isEqualToString:@"Connect6"]) {
+            if (kind.isConnect6Exact) {
                 if (connect6Move1 == -1) {
                     connect6Move1 = finalMove;
                     if ([[self.game myColor] isEqualToString:@"white"]) {
@@ -1710,8 +1708,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                 }
             }
             if (dPenteOpening &&
-                ([[self.game gameType] isEqualToString:@"D-Pente"] ||
-                 [[self.game gameType] isEqualToString:@"DK-Pente"])) {
+                (kind.isDOrDKPenteExact)) {
                 if (dPenteMove1 == -1) {
                     dPenteMove1 = finalMove;
                     abstractBoard[i][j] = 1;
@@ -1777,7 +1774,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                     [self detectCaptureOfOpponent:1 atPosition:finalMove];
                 }
             }
-            if (swap2Opening && [[self.game gameType] hasPrefix:@"Swap2-"]) {
+            if (swap2Opening && kind.hasSwap2Prefix) {
                 if (swap2Move1 == -1) {
                     swap2Move1 = finalMove;
                     abstractBoard[i][j] = 1;
@@ -1822,7 +1819,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                         forState:UIControlStateNormal];
                 }
             }
-            if (swap2WillPass && [[self.game gameType] hasPrefix:@"Swap2-"] &&
+            if (swap2WillPass && kind.hasSwap2Prefix &&
                 [movesList count] == 3) {
                 if (swap2Move1 == -1) {
                     swap2Move1 = finalMove;
@@ -1860,16 +1857,15 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                     [self addGoMove:finalMove];
                     [self updateCaptures];
                 }
-            } else if (!([[self.game gameType] isEqualToString:@"Connect6"] ||
-                         [[self.game gameType] isEqualToString:@"Gomoku"])) {
-                if ([[self.game gameType] isEqualToString:@"Poof-Pente"] ||
-                    [[self.game gameType] isEqualToString:@"O-Pente"]) {
+            } else if (!(kind.isConnect6Exact ||
+                         kind.isGomokuExact)) {
+                if (kind.isPoofOrOPenteExact) {
                     if ([self detectPoof:(stone.stoneColor == BLACK ? 2 : 1)
                               atPosition:finalMove]) {
                         [stone setHidden:YES];
                     }
                 }
-                if ([[self.game gameType] isEqualToString:@"O-Pente"]) {
+                if (kind.isOPenteExact) {
                     if ([self
                             detectKeryoPoof:(stone.stoneColor == BLACK ? 2 : 1)
                                  atPosition:finalMove]) {
@@ -1879,9 +1875,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                 [self
                     detectCaptureOfOpponent:(stone.stoneColor == BLACK ? 1 : 2)
                                  atPosition:finalMove];
-                if ([[self.game gameType] containsString:@"Keryo-Pente"] ||
-                    [[self.game gameType] isEqualToString:@"DK-Pente"] ||
-                    [[self.game gameType] isEqualToString:@"O-Pente"]) {
+                if (kind.usesKeryoCapture) {
                     [self
                         detectKeryoCaptureOfOpponent:(stone.stoneColor == BLACK
                                                           ? 1
@@ -2137,32 +2131,31 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
 }
 
 - (void)submitMoveToServer {
+    GameKind *kind = self.game.gameKind;
     //    NSLog(@"kitty %d", finalMove);
 
     NSString *moveString;
     NSString *renjuAction = nil;
-    BOOL isRenju = [self.game.gameType containsString:@"Renju"];
+    BOOL isRenju = kind.containsRenju;
     if (isRenju) {
         NSString *renjuMoves = nil;
         renjuAction = [self renjuActionForCurrentPhaseFillingMoves:&renjuMoves];
         moveString = renjuMoves;
     } else
-    if ([[self.game gameType] isEqualToString:@"Connect6"] &&
+    if (kind.isConnect6Exact &&
         (connect6Move1 != -1) && (connect6Move2 != -1)) {
         moveString =
             [NSString stringWithFormat:@"%i,%i", connect6Move1, connect6Move2];
-    } else if (([[self.game gameType] isEqualToString:@"D-Pente"] ||
-                [[self.game gameType] isEqualToString:@"DK-Pente"]) &&
+    } else if ((kind.isDOrDKPenteExact) &&
                (dPenteMove1 != -1) && (dPenteMove2 != -1) &&
                (dPenteMove3 != -1) && (dPenteMove4 != -1) && dPenteOpening) {
         moveString =
             [NSString stringWithFormat:@"%i,%i,%i,%i,", dPenteMove1,
                                        dPenteMove2, dPenteMove3, dPenteMove4];
-    } else if (([[self.game gameType] isEqualToString:@"D-Pente"] ||
-                [[self.game gameType] isEqualToString:@"DK-Pente"]) &&
+    } else if ((kind.isDOrDKPenteExact) &&
                (finalMove != -1) && dPenteChoice) {
         moveString = [NSString stringWithFormat:@"1,%i", finalMove];
-    } else if ([[self.game gameType] hasPrefix:@"Swap2-"] &&
+    } else if (kind.hasSwap2Prefix &&
                (swap2Opening || swap2WillPass || swap2Choice)) {
         if (swap2Opening && swap2Move1 != -1 && swap2Move2 != -1 &&
             swap2Move3 != -1) {
@@ -2303,7 +2296,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                      ? ((NSHTTPURLResponse *)response).statusCode
                      : 200;
              BOOL respIsRenju =
-                 [strongSelf.game.gameType containsString:@"Renju"];
+                 strongSelf.game.gameKind.containsRenju;
              NSString *body =
                  responseData
                      ? [[[NSString alloc] initWithData:responseData
@@ -2533,11 +2526,9 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
              [strongSelf.notesController loadWithGameID:strongSelf.game.gameID
                                                isPlayer:role.isPlayer];
              [strongSelf.game setGameType:jsonResponse[@"gameName"]];
-             isGoGame = ([strongSelf.game.gameType hasPrefix:@"Go"] &&
-                         ![strongSelf.game.gameType hasPrefix:@"Gomoku"]) ||
-                        ([strongSelf.game.gameType hasPrefix:@"Speed Go"] &&
-                         ![strongSelf.game.gameType hasPrefix:@"Speed Gomoku"]);
-             if ([strongSelf.game.gameType containsString:@"Renju"]) {
+             GameKind *kind = strongSelf.game.gameKind;
+             isGoGame = kind.isGo;
+             if (kind.containsRenju) {
                  gridSize = 15;
              }
              [strongSelf setTitle:[strongSelf.game gameType]];
@@ -2645,12 +2636,10 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                                                               [strongSelf->movesList
                                                                       count]]]];
                      }
-                     if (([[strongSelf.game gameType]
-                              isEqualToString:@"Connect6"] &&
+                     if ((kind.isConnect6Exact &&
                           [[strongSelf.game myColor] isEqualToString:@"white"] &&
                           (([strongSelf->movesList count] % 4) == 1)) ||
-                         ([[strongSelf.game gameType]
-                              isEqualToString:@"Connect6"] &&
+                         (kind.isConnect6Exact &&
                           [[strongSelf.game myColor] isEqualToString:@"black"] &&
                           (([strongSelf->movesList count] % 4) == 3))) {
                          [strongSelf->receivedMessageView
@@ -2667,8 +2656,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                                                           (unsigned long)
                                                               [strongSelf->movesList
                                                                       count]]]];
-                     } else if ([[strongSelf.game gameType]
-                                    isEqualToString:@"Connect6"]) {
+                     } else if (kind.isConnect6Exact) {
                          [strongSelf->receivedMessageView
                              setFont:[UIFont fontWithName:@"HelveticaNeue-Bold"
                                                      size:15.35f]];
@@ -2869,37 +2857,20 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
 
              lastMove = (int)[strongSelf->movesList count];
 
-             if ([[strongSelf.game gameType] isEqualToString:@"Pente"] ||
-                 [[strongSelf.game gameType] isEqualToString:@"Boat-Pente"] ||
-                 [[strongSelf.game gameType] isEqualToString:@"Speed Pente"] ||
-                 [[strongSelf.game gameType]
-                     isEqualToString:@"Speed Boat-Pente"]) {
+             if (kind.isPenteOrBoatOrSpeedExact) {
                  [strongSelf replayGame:lastMove];
              }
-             if ([[strongSelf.game gameType] isEqualToString:@"Keryo-Pente"] ||
-                 [[strongSelf.game gameType]
-                     isEqualToString:@"Speed Keryo-Pente"]) {
+             if (kind.isKeryoPenteOrSpeedExact) {
                  [strongSelf replayGame:lastMove];
              }
-             if ([[strongSelf.game gameType] isEqualToString:@"O-Pente"] ||
-                 [[strongSelf.game gameType]
-                     isEqualToString:@"Speed O-Pente"]) {
+             if (kind.isOPenteOrSpeedExact) {
                  [strongSelf replayGame:lastMove];
              }
-             if ([[strongSelf.game gameType] isEqualToString:@"G-Pente"] ||
-                 [[strongSelf.game gameType]
-                     isEqualToString:@"Speed G-Pente"]) {
+             if (kind.isGPenteOrSpeedExact) {
                  [strongSelf replayGame:lastMove];
              }
-             if ([[strongSelf.game gameType] isEqualToString:@"D-Pente"] ||
-                 [[strongSelf.game gameType]
-                     isEqualToString:@"Speed D-Pente"] ||
-                 [[strongSelf.game gameType] isEqualToString:@"DK-Pente"] ||
-                 [[strongSelf.game gameType]
-                     isEqualToString:@"Speed DK-Pente"]) {
-                 if ([[strongSelf.game gameType] isEqualToString:@"DK-Pente"] ||
-                     [[strongSelf.game gameType]
-                         isEqualToString:@"Speed DK-Pente"]) {
+             if (kind.isDOrDKPenteOrSpeedExact) {
+                 if (kind.isDKPenteOrSpeedExact) {
                      [strongSelf replayGame:lastMove];
                  } else {
                      [strongSelf replayGame:lastMove];
@@ -2927,15 +2898,14 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                      }
                  }
              }
-             if ([strongSelf.game.gameType containsString:@"Swap2-"]) {
+             if (kind.containsSwap2) {
                  swap2Opening = [strongSelf->movesList count] == 0;
                  swap2Choice =
                      dPenteState == 2 && ([strongSelf->movesList count] == 3 ||
                                           [strongSelf->movesList count] == 5);
-                 if ([strongSelf.game.gameType containsString:@"Swap2-Pente"]) {
+                 if (kind.containsSwap2Pente) {
                      [strongSelf replayGame:lastMove];
-                 } else if ([strongSelf.game.gameType
-                                containsString:@"Swap2-Keryo"]) {
+                 } else if (kind.containsSwap2Keryo) {
                      [strongSelf replayGame:lastMove];
                  }
 
@@ -2970,17 +2940,16 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                  } else {
                  }
              }
-             if ([[strongSelf.game gameType] containsString:@"Poof-Pente"]) {
+             if (kind.containsPoofPente) {
                  [strongSelf replayGame:lastMove];
              }
              go = NO;
              goMarkStones = NO;
              goEvaluateDeadStones = NO;
              if (isGoGame) {
-                 if ([strongSelf.game.gameType containsString:@"(9x9)"]) {
+                 if (kind.containsGo9x9) {
                      gridSize = 9;
-                 } else if ([strongSelf.game.gameType
-                                containsString:@"(13x13)"]) {
+                 } else if (kind.containsGo13x13) {
                      gridSize = 13;
                  }
                  goMarkStones = [jsonResponse[@"goState"]
@@ -3000,16 +2969,16 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                      [strongSelf evaluateDeadStones];
                  }
              }
-             if ([[strongSelf.game gameType] containsString:@"Connect6"]) {
+             if (kind.containsConnect6) {
                  [strongSelf replayGame:lastMove];
              }
              [strongSelf updateCaptures];
 
-             if ([[strongSelf.game gameType] containsString:@"Gomoku"]) {
+             if (kind.containsGomoku) {
                  [strongSelf replayGame:lastMove];
              }
 
-             if ([[strongSelf.game gameType] containsString:@"Renju"]) {
+             if (kind.containsRenju) {
                  [strongSelf replayGame:lastMove];
              }
 
@@ -3032,8 +3001,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                      parseMove:[strongSelf->movesList objectAtIndex:i]];
                  if (i == 0) {
                      [moveStatsString appendString:@"<b>1.</b> "];
-                 } else if ([[strongSelf.game gameType]
-                                containsString:@"Connect6"]) {
+                 } else if (kind.containsConnect6) {
                      if (((i - 3) % 4) == 0) {
                          [moveStatsString
                              appendString:[NSString stringWithFormat:
@@ -3089,7 +3057,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
              strongSelf->activeGame =
                  [currentPlayer isEqualToString:myUsername];
 
-             if ([strongSelf.game.gameType containsString:@"Renju"]) {
+             if (kind.containsRenju) {
                  if (strongSelf.renjuPhase != nil && strongSelf->activeGame) {
                      [strongSelf renderRenjuOpeningUI];
                  } else {
@@ -3228,9 +3196,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                  ([strongSelf->movesList count] > 1 ||
                   ([strongSelf->movesList count] > 0 &&
                    (isGoGame ||
-                    [[strongSelf.game gameType] isEqualToString:@"D-Pente"] ||
-                    [[strongSelf.game gameType]
-                        isEqualToString:@"DK-Pente"])))) {
+                    kind.isDOrDKPenteExact)))) {
                  [strongSelf->submitButton
                          removeTarget:nil
                                action:NULL
@@ -3285,7 +3251,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                      // "submit: c5-c6" styling on every server refresh, so skip it
                      // and let renderRenjuOpeningUI own the renju submit button.
                      BOOL isRenjuOpening =
-                         [strongSelf.game.gameType containsString:@"Renju"] &&
+                         kind.containsRenju &&
                          strongSelf.renjuPhase != nil && strongSelf->activeGame;
                      if (!isRenjuOpening) {
                          [strongSelf->submitButton
@@ -3739,8 +3705,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
 - (void)loadEngineIntoAbstractBoard {
     BOOL rated = [[self.game ratedNot] rangeOfString:@"Not Rated"].location ==
                  NSNotFound;
-    BOOL isGPente = [[self.game gameType] isEqualToString:@"G-Pente"] ||
-                    [[self.game gameType] isEqualToString:@"Speed G-Pente"];
+    BOOL isGPente = self.game.gameKind.isGPenteOrSpeedExact;
     BOOL maskAllowed = (rated || isGPente) && ([movesList count] == 2);
     for (int rc = 0; rc < gridSize * gridSize; ++rc) {
         int v = (int)[engine stoneAt:rc];
@@ -3765,6 +3730,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
 }
 
 - (void)replayGame:(int)untilMove {
+    GameKind *kind = self.game.gameKind;
     [board setLastConnect6Move:-1];
     [zoomedBoard setLastConnect6Move:-1];
     [board setLastMove:-1];
@@ -3811,7 +3777,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
         blackCaptures = (int)engine.blackCaptures;
         [captures removeAllObjects];
 
-        BOOL boat = [[self.game gameType] isEqualToString:@"Boat-Pente"];
+        BOOL boat = kind.isBoatPenteExact;
         UIColor *bg = [BoardVariantMapping backgroundColorForVariant:variant
                                                            boatPente:boat];
         [board setBackgroundColor:bg];
@@ -3902,10 +3868,10 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                             objectForKey:[NSString
                                              stringWithFormat:@"%i", untilMove]]];
             }
-            if (([[self.game gameType] isEqualToString:@"Connect6"] &&
+            if ((kind.isConnect6Exact &&
                  [[self.game myColor] isEqualToString:@"white"] &&
                  ((untilMove % 4) == 1)) ||
-                ([[self.game gameType] isEqualToString:@"Connect6"] &&
+                (kind.isConnect6Exact &&
                  [[self.game myColor] isEqualToString:@"black"] &&
                  ((untilMove % 4) == 3))) {
                 [receivedMessageView setFont:[UIFont fontWithName:@"HelveticaNeue"
@@ -3917,7 +3883,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                         [messagesHistory
                             objectForKey:[NSString
                                              stringWithFormat:@"%i", untilMove]]];
-            } else if ([[self.game gameType] isEqualToString:@"Connect6"]) {
+            } else if (kind.isConnect6Exact) {
                 [receivedMessageView
                     setFont:[UIFont fontWithName:@"HelveticaNeue-Bold"
                                             size:15.35f]];
@@ -3999,7 +3965,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
         int rowCol = [self parseMove:[movesList objectAtIndex:i]];
         if (i == 0) {
             [moveStatsString appendString:@"<b>1.</b> "];
-        } else if ([[self.game gameType] isEqualToString:@"Connect6"]) {
+        } else if (kind.isConnect6Exact) {
             if (((i - 3) % 4) == 0) {
                 [moveStatsString
                     appendString:[NSString
