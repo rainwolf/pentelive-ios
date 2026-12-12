@@ -160,7 +160,7 @@ platform :ios do
     # Release is signed with the Ad Hoc profile in the project; the export step re-signs for the App Store.
     # The Store profile is Xcode-managed, which xcodebuild refuses under manual export signing, so the
     # export uses automatic signing: it picks up the cached "iOS Team Store Provisioning Profile" and the
-    # iPhone Distribution certificate, and does read-only App Store Connect lookups via Xcode's signed-in account.
+    # iPhone Distribution certificate, and, via -allowProvisioningUpdates, lets Xcode's signed-in account regenerate that profile when the distribution certificate changes (otherwise export fails with "profile doesn't include signing certificate").
     # Xcode's IPA step runs `rsync` from PATH and fails ("Copy failed") when Homebrew's rsync 3.x
     # shadows /usr/bin/rsync, so put a directory holding only a link to Apple's rsync first on PATH.
     original_path = ENV["PATH"]
@@ -173,6 +173,7 @@ platform :ios do
         scheme: "test1",
         configuration: "Release",
         clean: true,
+        export_xcargs: "-allowProvisioningUpdates",
         export_method: "app-store",
         export_options: {
           signingStyle: "automatic",
