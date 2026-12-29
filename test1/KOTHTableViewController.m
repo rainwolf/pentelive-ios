@@ -179,7 +179,9 @@
 @synthesize steps;
 @end
 
-@implementation KOTHTableViewController
+@implementation KOTHTableViewController {
+    NameEffects *nameEffects;
+}
 @synthesize hill;
 @synthesize hillSummary;
 @synthesize player;
@@ -190,6 +192,7 @@ CGFloat bottomOffst = 0;
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    nameEffects = [[NameEffects alloc] init];
     bottomOffst = 0;
     if ([[UIDevice currentDevice] userInterfaceIdiom] ==
         UIUserInterfaceIdiomPhone) {
@@ -349,6 +352,11 @@ CGFloat bottomOffst = 0;
         cell.textLabel.attributedText = [player
                  markIfOnline:[playr name]
             andAttributedName:[playr attributedName:[playr canBeChallenged]]];
+        [nameEffects bind:cell.textLabel
+                     name:[playr name]
+                      row:nil
+                   effect:[playr nameEffect]
+                 hasColor:[playr color] != 0];
         NSMutableAttributedString *detailStr = [[NSMutableAttributedString
             alloc]
             initWithString:[NSString
@@ -373,6 +381,18 @@ CGFloat bottomOffst = 0;
     }
 
     return cell;
+}
+
+- (void)tableView:(UITableView *)tableView
+      willDisplayCell:(UITableViewCell *)cell
+    forRowAtIndexPath:(NSIndexPath *)indexPath {
+    [nameEffects willDisplay:cell.textLabel];
+}
+
+- (void)tableView:(UITableView *)tableView
+    didEndDisplayingCell:(UITableViewCell *)cell
+       forRowAtIndexPath:(NSIndexPath *)indexPath {
+    [nameEffects didEndDisplaying:cell.textLabel];
 }
 
 - (void)tableView:(UITableView *)tableView
@@ -722,6 +742,8 @@ CGFloat bottomOffst = 0;
                     [kothPlayer
                         setCrown:[[playerDetails objectAtIndex:4] intValue]];
                     [kothPlayer setLastGame:[playerDetails objectAtIndex:5]];
+                    [kothPlayer setNameEffect:[NameEffects idIn:playerDetails
+                                                             at:6]];
                     if (wantsToSeeAvatars && kothPlayer.color != 0) {
                         [player addUser:[kothPlayer name]];
                     }

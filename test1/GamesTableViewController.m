@@ -98,7 +98,9 @@ UIImage *PenteCircleRowIcon(NSString *name) {
     return clipped;
 }
 
-@implementation GamesTableViewController
+@implementation GamesTableViewController {
+    NameEffects *nameEffects;
+}
 @synthesize player;
 @synthesize selectedGame;
 @synthesize boardController;
@@ -1598,7 +1600,62 @@ CGFloat bottomOffset = 0;
     // V1: let the row colour show through (no white gutter behind the image).
     cell.contentView.backgroundColor = [UIColor clearColor];
     cell.imageView.backgroundColor = [UIColor clearColor];
+    [self bindNameEffectOfCell:cell atIndexPath:indexPath];
     return cell;
+}
+
+- (void)bindNameEffectOfCell:(UITableViewCell *)cell
+                 atIndexPath:(NSIndexPath *)indexPath {
+    if (!nameEffects) {
+        nameEffects = [[NameEffects alloc] init];
+    }
+    NSArray<Game *> *games;
+    switch (indexPath.section) {
+    case MESSAGESSECTION: {
+        Message *message = [[self.player messages] objectAtIndex:indexPath.row];
+        [nameEffects bind:cell.textLabel
+                     name:[message author]
+                      row:[@"m" stringByAppendingString:[message messageID]]
+                   effect:[message nameEffect]
+                 hasColor:![message.nameColor isEqual:UIColorFromRGB(0)]];
+        return;
+    }
+    case INVITATIONSSECTION:
+        games = [self.player invitations];
+        break;
+    case ACTIVEGAMESSECTION:
+        games = [self.player activeGames];
+        break;
+    case PUBLICINVITATIONSSECTION:
+        games = [self.player publicInvitations];
+        break;
+    case SENTINVITATIONSSECTION:
+        games = [self.player sentInvitations];
+        break;
+    case NONACTIVEGAMESSECTION:
+        games = [self.player nonActiveGames];
+        break;
+    default:
+        return;
+    }
+    Game *game = [games objectAtIndex:indexPath.row];
+    [nameEffects bind:cell.textLabel
+                 name:[game opponentName]
+                  row:[game gameID]
+               effect:[game nameEffect]
+             hasColor:![game.nameColor isEqual:UIColorFromRGB(0)]];
+}
+
+- (void)tableView:(UITableView *)tableView
+      willDisplayCell:(UITableViewCell *)cell
+    forRowAtIndexPath:(NSIndexPath *)indexPath {
+    [nameEffects willDisplay:cell.textLabel];
+}
+
+- (void)tableView:(UITableView *)tableView
+    didEndDisplayingCell:(UITableViewCell *)cell
+       forRowAtIndexPath:(NSIndexPath *)indexPath {
+    [nameEffects didEndDisplaying:cell.textLabel];
 }
 
 - (void)sectionTap:(UIGestureRecognizer *)gestureRecognizer {
@@ -3848,6 +3905,8 @@ array, and add a new row to the table view
     [self.player setEmailMe:flags.emailMe];
     [self.player setIsKid:flags.isKid];
     [self.player setKidStatusKnown:YES];
+    [self.player setNameEffectChoice:flags.nameEffectChoice];
+    [self.player setCanChooseNameEffect:flags.canChooseNameEffect];
     [defaults setBool:self.player.emailMe forKey:@"emailMe"];
     [defaults setBool:self.player.personalizeAds forKey:PERSONALIZEADSKEY];
 
@@ -4551,11 +4610,11 @@ array, and add a new row to the table view
     NSMutableURLRequest *request = [[NSMutableURLRequest alloc] init];
     NSString *url =
         [NSString stringWithFormat:@"https://www.pente.org/gameServer/"
-                                   @"mobile/whosonlineandlive.jsp"];
+                                   @"mobile/json/whosonlineandlive.jsp"];
     if (development) {
         url =
             [NSString stringWithFormat:@"https://localhost/gameServer/"
-                                       @"mobile/whosonlineandlive.jsp"];
+                                       @"mobile/json/whosonlineandlive.jsp"];
     }
 
     [request setURL:[NSURL URLWithString:url]];
@@ -4565,9 +4624,6 @@ array, and add a new row to the table view
     [PenteHTTPClient sendRequest:request completion:^(NSData *responseData, NSURLResponse *response, NSError *error) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
-        NSString *dashboardString =
-            [[NSString alloc] initWithData:responseData
-                                  encoding:NSUTF8StringEncoding];
 
         if (error) {
             [PenteAlert showWithTitle:NSLocalizedString(@"Error", nil)
@@ -4585,37 +4641,13 @@ array, and add a new row to the table view
             boolForKey:@"wantToSeeAvatars"];
         NSMutableDictionary<NSString *, NSString *> *playersDict =
             [[NSMutableDictionary alloc] init];
-        NSMutableArray<Room *> *rooms = [[NSMutableArray alloc] init];
-        for (NSString *line in
-             [dashboardString componentsSeparatedByString:@"\n"]) {
-            NSArray *splitRoomPlayers =
-                [line componentsSeparatedByString:@":"];
-            if ([splitRoomPlayers count] > 1) {
-                Room *room = [[Room alloc] init];
-                [room setName:[splitRoomPlayers objectAtIndex:0]];
-                NSArray *splitPlayers = [[splitRoomPlayers objectAtIndex:1]
-                    componentsSeparatedByString:@";"];
-                for (NSString *playerString in splitPlayers) {
-                    NSArray *splitLine =
-                        [playerString componentsSeparatedByString:@","];
-                    if ([splitLine count] > 3) {
-                        Player *playr = [[Player alloc] init];
-                        [playr setName:[splitLine objectAtIndex:0]];
-                        [playr setRating:[splitLine objectAtIndex:1]];
-                        [playr setColor:[[splitLine objectAtIndex:2]
-                                            intValue]];
-                        [playr setCrown:[[splitLine objectAtIndex:3]
-                                                intValue]];
-                            [playr
-                                setNumberOfGames:[splitLine objectAtIndex:4]];
-                            [room addPlayer:playr];
-                        [playersDict setObject:@"" forKey:playr.name];
-                        if (wantsToSeeAvatars && (playr.color != 0)) {
-                            [strongSelf.player addUser:playr.name];
-                        }
-                    }
+        NSArray<Room *> *rooms = [Room roomsFromJSON:responseData];
+        for (Room *room in rooms) {
+            for (Player *playr in room.players) {
+                [playersDict setObject:@"" forKey:playr.name];
+                if (wantsToSeeAvatars && (playr.color != 0)) {
+                    [strongSelf.player addUser:playr.name];
                 }
-                [rooms addObject:room];
             }
         }
         [strongSelf.player setOnlinePlayers:playersDict];

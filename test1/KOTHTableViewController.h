@@ -22,6 +22,8 @@
     *numberOfGames;
 @property(assign, atomic, readwrite) BOOL canBeChallenged;
 @property(assign, atomic, readwrite) int crown, color;
+/// Effect id from the server, 0 = none (see NameEffect).
+@property(assign, nonatomic, readwrite) NSInteger nameEffect;
 - (NSAttributedString *)attributedName:(BOOL)dark;
 - (NSAttributedString *)ratingString:(BOOL)dark;
 @end

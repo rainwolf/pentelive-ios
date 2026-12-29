@@ -33,6 +33,8 @@
 @property(nonatomic, retain, readwrite) NSString *name;
 @property(nonatomic, retain, readwrite) NSMutableArray<Player *> *players;
 - (void)addPlayer:(Player *)player;
+/// Parses mobile/json/whosonlineandlive.jsp; empty when it is anything else.
++ (NSArray<Room *> *)roomsFromJSON:(NSData *)data;
 
 @end
 

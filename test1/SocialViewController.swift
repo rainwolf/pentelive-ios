@@ -24,6 +24,7 @@ class SocialViewController: UIViewController, UITableViewDelegate, UITableViewDa
 
     var followers = [LivePlayer]()
     var following = [LivePlayer]()
+    let nameEffects = NameEffects()
 
     let gameNames = ["Pente": 1, "Keryo-Pente": 3, "Gomoku": 5, "D-Pente": 7, "G-Pente": 9, "Poof-Pente": 11, "Connect6": 13,
                      "Boat-Pente": 15, "DK-Pente": 17, "Go": 19, "Go (9x9)": 21, "Go (13x13)": 23, "O-Pente": 25,
@@ -130,6 +131,7 @@ class SocialViewController: UIViewController, UITableViewDelegate, UITableViewDa
         cell.textLabel?.font = UIFont(name: "HelveticaNeue", size: 16)
         cell.textLabel?.textAlignment = .center
         cell.textLabel?.attributedText = pentePlayer.markIfOnline(player.name, andAttributedName: player.getNameString())
+        nameEffects.bind(cell.textLabel, name: player.name, row: nil, effect: player.nameEffect, hasColor: player.subscriber && player.hasColor)
         cell.textLabel?.numberOfLines = 0
 //        cell.detailTextLabel?.attributedText = player.getRatingString(game: 1)
         cell.selectionStyle = .none
@@ -146,6 +148,14 @@ class SocialViewController: UIViewController, UITableViewDelegate, UITableViewDa
             cell.imageView?.image = nil
         }
         return cell
+    }
+
+    func tableView(_: UITableView, willDisplay cell: UITableViewCell, forRowAt _: IndexPath) {
+        nameEffects.willDisplay(cell.textLabel)
+    }
+
+    func tableView(_: UITableView, didEndDisplaying cell: UITableViewCell, forRowAt _: IndexPath) {
+        nameEffects.didEndDisplaying(cell.textLabel)
     }
 
     func tableView(_: UITableView, didSelectRowAt indexPath: IndexPath) {
@@ -241,6 +251,7 @@ class SocialViewController: UIViewController, UITableViewDelegate, UITableViewDa
                     player.crown = Int(splitLine[4])!
                     player.color = UIColorFromRGB(rgbValue: Int(splitLine[3])!)
                     player.ratings = [game: Int(splitLine[5])!]
+                    player.nameEffect = NameEffect.id(in: splitLine, at: 6)
                     if splitLine[0] == "1" {
                         following.append(player)
                     } else {

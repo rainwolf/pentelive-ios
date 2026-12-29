@@ -823,12 +823,12 @@ class TableViewController: UIViewController, UITextFieldDelegate, UIGestureRecog
         zoomedStone.resize(size: zoomedCellSize); zoomedStone.setNeedsDisplay(); board.setNeedsDisplay(); zoomedBoard.setNeedsDisplay()
 
         if let player = table.seats[1] {
-            seatsView.sit(player: player.getNameString(), seat: 1)
+            seatsView.sit(player: player, seat: 1)
         } else {
             seatsView.stand(seat: 1)
         }
         if let player = table.seats[2] {
-            seatsView.sit(player: player.getNameString(), seat: 2)
+            seatsView.sit(player: player, seat: 2)
         } else {
             seatsView.stand(seat: 2)
         }

@@ -124,6 +124,16 @@
 		</dict>
 		<dict>
 			<key>Key</key>
+			<string>nameEffectButton</string>
+			<key>Title</key>
+			<string>Name effect</string>
+			<key>IASKTextAlignment</key>
+			<string>IASKUITextAlignmentCenter</string>
+			<key>Type</key>
+			<string>IASKButtonSpecifier</string>
+		</dict>
+		<dict>
+			<key>Key</key>
 			<string>changeAvatarButton</string>
 			<key>Title</key>
 			<string>Change my avatar</string>
