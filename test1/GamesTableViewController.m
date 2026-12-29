@@ -1639,11 +1639,17 @@ CGFloat bottomOffset = 0;
         return;
     }
     Game *game = [games objectAtIndex:indexPath.row];
+    // these invitation rows show the name in the plain label color
+    BOOL plain = ((indexPath.section == INVITATIONSSECTION ||
+                   indexPath.section == SENTINVITATIONSSECTION) &&
+                  [[game ratedNot] containsString:@"KotH"]) ||
+                 (indexPath.section == SENTINVITATIONSSECTION &&
+                  [[game ratedNot] containsString:@", beginner"]);
     [nameEffects bind:cell.textLabel
                  name:[game opponentName]
                   row:[game gameID]
                effect:[game nameEffect]
-             hasColor:![game.nameColor isEqual:UIColorFromRGB(0)]];
+             hasColor:!plain && ![game.nameColor isEqual:UIColorFromRGB(0)]];
 }
 
 - (void)tableView:(UITableView *)tableView
