@@ -52,6 +52,16 @@ final class NameEffectGateTests: XCTestCase {
         XCTAssertEqual(appear("ann/2", in: second, at: 11), 11)
     }
 
+    func testReducedMotionUnlessChosenInTheSettings() throws {
+        let suite = "NameEffectGateTests"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        XCTAssertTrue(NameEffects.reducedMotion(device: true, defaults: defaults))
+        XCTAssertFalse(NameEffects.reducedMotion(device: false, defaults: defaults))
+        defaults.set(true, forKey: NameEffects.playAnywayKey)
+        XCTAssertFalse(NameEffects.reducedMotion(device: true, defaults: defaults))
+    }
+
     func testReducedMotionNeverPlays() {
         XCTAssertNil(appear("ann/1", in: first, reducedMotion: true, at: 10))
         // Switched off while the name is on screen: that is not coming into view.
@@ -567,6 +577,8 @@ final class NameEffectScreenTests: XCTestCase {
             }
             XCTAssertTrue(titles.contains("Change my name color"), "\(titles)")
             XCTAssertEqual(titles.contains("Name effect"), allowed)
+            // The switch to play them anyway is for everyone, but only where the device reduces motion.
+            XCTAssertEqual(titles.contains("Name effects despite Reduce Motion"), UIAccessibility.isReduceMotionEnabled)
         }
     }
 }

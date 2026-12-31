@@ -233,6 +233,9 @@ static NSString *PenteHexStringForColor(UIColor *color) {
     if (!loggedIn || !self.navC.player.canChooseNameEffect) {
         [hidden addObject:@"nameEffectButton"];
     }
+    if (!UIAccessibilityIsReduceMotionEnabled()) {
+        [hidden addObject:NameEffects.playAnywayKey];
+    }
     self.hiddenKeys = hidden;
     [self setShowCreditsFooter:YES];
     [self setTitle:@"Settings"];

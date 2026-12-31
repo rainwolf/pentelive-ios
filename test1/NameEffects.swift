@@ -49,6 +49,13 @@ struct NameEffectGate {
 @objc final class NameEffects: NSObject {
     fileprivate var gate = NameEffectGate()
 
+    /// The switch in the settings, shown while the device reduces motion: play the effects anyway.
+    @objc static let playAnywayKey = "nameEffectsAnyway"
+
+    static func reducedMotion(device: Bool = UIAccessibility.isReduceMotionEnabled, defaults: UserDefaults = .standard) -> Bool {
+        device && !defaults.bool(forKey: playAnywayKey)
+    }
+
     @objc static func id(in fields: [String], at index: Int) -> Int {
         NameEffect.id(in: fields, at: index)
     }
@@ -150,7 +157,7 @@ final class NameEffectOverlay: UIView {
     private func play() {
         guard displayed, window != nil, link == nil,
               let start = effects.gate.appear(key, owner: ObjectIdentifier(self), duration: effect.duration(letters: name.count),
-                                              reducedMotion: UIAccessibility.isReduceMotionEnabled, now: CACurrentMediaTime())
+                                              reducedMotion: NameEffects.reducedMotion(), now: CACurrentMediaTime())
         else { return }
         self.start = start
         link = CADisplayLink(target: self, selector: #selector(tick))
@@ -177,7 +184,7 @@ final class NameEffectOverlay: UIView {
 
     @objc private func tick() {
         guard CACurrentMediaTime() - start < effect.duration(letters: name.count),
-              effects.gate.owns(key, owner: ObjectIdentifier(self)), !UIAccessibility.isReduceMotionEnabled
+              effects.gate.owns(key, owner: ObjectIdentifier(self)), !NameEffects.reducedMotion()
         else {
             stop()
             return
