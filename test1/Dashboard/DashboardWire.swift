@@ -27,6 +27,8 @@ struct WirePlayer: Decodable {
     let livePlayers: FlexibleString?
     let onlineFollowing: FlexibleString?
     let parentPid: FlexibleString?
+    let nameEffectChoice: Int?
+    let canChooseNameEffect: Bool?
 }
 
 struct WireHill: Decodable {
@@ -63,6 +65,8 @@ struct WireGame: Decodable {
     let inviterColor: Int?
     let opponentTourneyWinner: Int?
     let inviterTourneyWinner: Int?
+    let opponentEffect: Int?
+    let inviterEffect: Int?
 }
 
 struct WireMessage: Decodable {
@@ -75,6 +79,7 @@ struct WireMessage: Decodable {
     let date: String?
     let fromColor: Int?
     let fromTourneyWinner: Int?
+    let fromEffect: Int?
 }
 
 struct WireTournament: Decodable {

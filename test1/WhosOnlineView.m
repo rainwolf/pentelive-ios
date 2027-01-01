@@ -35,9 +35,38 @@
     }
     [players addObject:player];
 }
+
++ (NSArray<Room *> *)roomsFromJSON:(NSData *)data {
+    NSMutableArray<Room *> *rooms = [[NSMutableArray alloc] init];
+    id json = data ? [NSJSONSerialization JSONObjectWithData:data
+                                                     options:0
+                                                       error:nil]
+                   : nil;
+    if (![json isKindOfClass:[NSArray class]]) {
+        return rooms;
+    }
+    for (NSDictionary *roomData in json) {
+        Room *room = [[Room alloc] init];
+        [room setName:roomData[@"name"]];
+        for (NSDictionary *playerData in roomData[@"players"]) {
+            Player *playr = [[Player alloc] init];
+            [playr setName:playerData[@"name"]];
+            [playr setRating:[NSString stringWithFormat:@"%d", [playerData[@"rating"] intValue]]];
+            [playr setColor:[playerData[@"color"] intValue]];
+            [playr setCrown:[playerData[@"tourneyWinner"] intValue]];
+            [playr setNumberOfGames:[NSString stringWithFormat:@"%d", [playerData[@"totalGames"] intValue]]];
+            [playr setNameEffect:[playerData[@"nameEffect"] integerValue]];
+            [room addPlayer:playr];
+        }
+        [rooms addObject:room];
+    }
+    return rooms;
+}
 @end
 
-@implementation WhosOnlineView
+@implementation WhosOnlineView {
+    NameEffects *nameEffects;
+}
 @synthesize player;
 @synthesize rooms;
 @synthesize vc;
@@ -128,6 +157,14 @@
         [tmpStr appendAttributedString:crownStr];
     }
     cell.textLabel.attributedText = tmpStr;
+    if (!nameEffects) {
+        nameEffects = [[NameEffects alloc] init];
+    }
+    [nameEffects bind:cell.textLabel
+                 name:[playr name]
+                  row:[[rooms objectAtIndex:indexPath.section] name]
+               effect:[playr nameEffect]
+             hasColor:[playr color] != 0];
     [cell setSelectionStyle:UITableViewCellSelectionStyleNone];
 
     if ([[[rooms objectAtIndex:indexPath.section] name]
@@ -185,6 +222,18 @@
     //    setAccessoryType:UITableViewCellAccessoryDisclosureIndicator];
 
     return cell;
+}
+
+- (void)tableView:(UITableView *)tableView
+      willDisplayCell:(UITableViewCell *)cell
+    forRowAtIndexPath:(NSIndexPath *)indexPath {
+    [nameEffects willDisplay:cell.textLabel];
+}
+
+- (void)tableView:(UITableView *)tableView
+    didEndDisplayingCell:(UITableViewCell *)cell
+       forRowAtIndexPath:(NSIndexPath *)indexPath {
+    [nameEffects didEndDisplaying:cell.textLabel];
 }
 
 - (void)tableView:(UITableView *)tableView

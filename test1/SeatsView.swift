@@ -14,6 +14,7 @@ class SeatsView: UIView {
     let seat1TimeLabel = UILabel()
     let seat2TimeLabel = UILabel()
     let ratedTimerLabel = UILabel()
+    private let nameEffects = NameEffects()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -67,21 +68,30 @@ class SeatsView: UIView {
         super.init(coder: aDecoder)!
     }
 
-    func sit(player: NSAttributedString, seat: Int) {
+    func sit(player: LivePlayer, seat: Int) {
         if seat == 1 {
-            seat1Label.attributedText = player
+            show(player, in: seat1Label)
             seat1Label.alpha = 1
         } else if seat == 2 {
-            seat2Label.attributedText = player
+            show(player, in: seat2Label)
             seat2Label.alpha = 1
         }
     }
 
+    private func show(_ player: LivePlayer, in label: UILabel) {
+        nameEffects.didEndDisplaying(label)
+        label.attributedText = player.getNameString()
+        nameEffects.bind(label, name: player.name, row: nil, effect: player.nameEffect, hasColor: player.subscriber && player.hasColor)
+        nameEffects.willDisplay(label)
+    }
+
     func stand(seat: Int) {
         if seat == 1 {
+            nameEffects.bind(seat1Label, name: nil, row: nil, effect: 0, hasColor: false)
             seat1Label.attributedText = NSAttributedString(string: NSLocalizedString("Tap to sit", comment: ""))
             seat1Label.alpha = 0.6
         } else if seat == 2 {
+            nameEffects.bind(seat2Label, name: nil, row: nil, effect: 0, hasColor: false)
             seat2Label.attributedText = NSAttributedString(string: NSLocalizedString("Tap to sit", comment: ""))
             seat2Label.alpha = 0.6
         }

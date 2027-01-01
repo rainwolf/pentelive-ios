@@ -12,11 +12,13 @@ import Foundation
     @objc let livePlayers: String
     @objc let onlineFollowing: String
     @objc let isKid: Bool
+    @objc let nameEffectChoice: Int
+    @objc let canChooseNameEffect: Bool
 
     @objc init(myColorRGB: Int, playerName: String, showAds: Bool, subscriber: Bool,
                dbAccess: Bool, emailMe: Bool, tbHills: Int, tbRatings: Int,
                livePlayers: String, onlineFollowing: String,
-                     isKid: Bool = false) {
+                     isKid: Bool = false, nameEffectChoice: Int = 0, canChooseNameEffect: Bool = false) {
         self.myColorRGB = myColorRGB
         self.playerName = playerName
         self.showAds = showAds
@@ -28,6 +30,8 @@ import Foundation
         self.livePlayers = livePlayers
         self.onlineFollowing = onlineFollowing
         self.isKid = isKid
+        self.nameEffectChoice = nameEffectChoice
+        self.canChooseNameEffect = canChooseNameEffect
     }
 }
 

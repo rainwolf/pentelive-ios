@@ -46,6 +46,7 @@
     loggedIn = value;
     // Kid status is per account; re-learned from the dashboard after each login.
     self.player.kidStatusKnown = NO;
+    self.player.canChooseNameEffect = NO;
     self.loggedInUsername =
         value ? [[[NSUserDefaults standardUserDefaults] stringForKey:@"username"]
                     lowercaseString]

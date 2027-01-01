@@ -179,7 +179,9 @@
 @synthesize steps;
 @end
 
-@implementation KOTHTableViewController
+@implementation KOTHTableViewController {
+    NameEffects *nameEffects;
+}
 @synthesize hill;
 @synthesize hillSummary;
 @synthesize player;
@@ -190,6 +192,7 @@ CGFloat bottomOffst = 0;
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    nameEffects = [[NameEffects alloc] init];
     bottomOffst = 0;
     if ([[UIDevice currentDevice] userInterfaceIdiom] ==
         UIUserInterfaceIdiomPhone) {
@@ -280,15 +283,9 @@ CGFloat bottomOffst = 0;
             //            cell = [[UITableViewCell alloc]
             //            initWithStyle:UITableViewCellStyleDefault
             //            reuseIdentifier:@"joinLeaveCell"];
-            if ([player subscriber]) {
-                cell = [[UITableViewCell alloc]
-                      initWithStyle:UITableViewCellStyleDefault
-                    reuseIdentifier:@"joinLeaveCell"];
-            } else {
-                cell = [[UITableViewCell alloc]
-                      initWithStyle:UITableViewCellStyleSubtitle
-                    reuseIdentifier:@"joinLeaveCell"];
-            }
+            cell = [[UITableViewCell alloc]
+                  initWithStyle:UITableViewCellStyleDefault
+                reuseIdentifier:@"joinLeaveCell"];
         }
     } else {
         Player *playr = [[[hill steps] objectAtIndex:indexPath.section - 1]
@@ -335,10 +332,6 @@ CGFloat bottomOffst = 0;
                     NSLocalizedString(@"Tap to join this hill", nil);
             }
         }
-        if (![player subscriber] && ![hillSummary member]) {
-            cell.detailTextLabel.text = NSLocalizedString(
-                @"Warning: only subscribers can join multiple hills", nil);
-        }
         [cell.textLabel setTextAlignment:NSTextAlignmentCenter];
     } else {
         Player *playr = [[[hill steps] objectAtIndex:indexPath.section - 1]
@@ -349,6 +342,11 @@ CGFloat bottomOffst = 0;
         cell.textLabel.attributedText = [player
                  markIfOnline:[playr name]
             andAttributedName:[playr attributedName:[playr canBeChallenged]]];
+        [nameEffects bind:cell.textLabel
+                     name:[playr name]
+                      row:nil
+                   effect:[playr nameEffect]
+                 hasColor:[playr color] != 0];
         NSMutableAttributedString *detailStr = [[NSMutableAttributedString
             alloc]
             initWithString:[NSString
@@ -373,6 +371,18 @@ CGFloat bottomOffst = 0;
     }
 
     return cell;
+}
+
+- (void)tableView:(UITableView *)tableView
+      willDisplayCell:(UITableViewCell *)cell
+    forRowAtIndexPath:(NSIndexPath *)indexPath {
+    [nameEffects willDisplay:cell.textLabel];
+}
+
+- (void)tableView:(UITableView *)tableView
+    didEndDisplayingCell:(UITableViewCell *)cell
+       forRowAtIndexPath:(NSIndexPath *)indexPath {
+    [nameEffects didEndDisplaying:cell.textLabel];
 }
 
 - (void)tableView:(UITableView *)tableView
@@ -479,44 +489,7 @@ CGFloat bottomOffst = 0;
 }
 
 - (void)showOpenChallengeView {
-    if (![hillSummary canSendOpen] && !player.subscriber) {
-        //    if (YES) {
-        UIAlertController *alertDialog = [UIAlertController
-            alertControllerWithTitle:NSLocalizedString(@"KotH limit", nil)
-                             message:NSLocalizedString(
-                                         @"Free players can play, at most, 2 "
-                                         @"KotH sets "
-                                         @"at a time, this includes sent and "
-                                         @"received "
-                                         @"invitations, you can post "
-                                         @"invitations again "
-                                         @"after you finish a set.\n "
-                                         @"Subscribers don't "
-                                         @"have this limit.",
-                                         nil)
-                      preferredStyle:UIAlertControllerStyleActionSheet];
-        UIAlertAction *cancelAction =
-            [UIAlertAction actionWithTitle:NSLocalizedString(@"dismiss", nil)
-                                     style:UIAlertActionStyleCancel
-                                   handler:^(UIAlertAction *action){
-                                       //            NSLog(@"Cancel action");
-                                   }];
-        UIAlertAction *subscribeAction = [UIAlertAction
-            actionWithTitle:NSLocalizedString(@"subscription info", nil)
-                      style:UIAlertActionStyleDefault
-                    handler:^(UIAlertAction *action) {
-                        [StoreViewController presentFrom:self];
-                    }];
-        [alertDialog addAction:cancelAction];
-        [alertDialog addAction:subscribeAction];
-
-        if (alertDialog.popoverPresentationController != nil) {
-            alertDialog.popoverPresentationController.barButtonItem =
-                self.navigationItem.rightBarButtonItems[1];
-        }
-
-        [self presentViewController:alertDialog animated:NO completion:nil];
-    } else if ([hillSummary canSendOpen]) {
+    if ([hillSummary member]) {
         challengeView = [[KOTHChallengeView alloc]
             initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width * 4 / 5,
                                      147)];
@@ -722,6 +695,8 @@ CGFloat bottomOffst = 0;
                     [kothPlayer
                         setCrown:[[playerDetails objectAtIndex:4] intValue]];
                     [kothPlayer setLastGame:[playerDetails objectAtIndex:5]];
+                    [kothPlayer setNameEffect:[NameEffects idIn:playerDetails
+                                                             at:6]];
                     if (wantsToSeeAvatars && kothPlayer.color != 0) {
                         [player addUser:[kothPlayer name]];
                     }

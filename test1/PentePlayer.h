@@ -61,6 +61,8 @@ BOOL developmentEnabled(void);
 @property(nonatomic, retain) NSString *privateGame;
 @property(nonatomic, retain) UIColor *nameColor;
 @property(atomic, assign) int crown;
+/// Effect id from the server, 0 = none (see NameEffect).
+@property(nonatomic, assign) NSInteger nameEffect;
 
 - (NSAttributedString *)attributedName;
 - (NSAttributedString *)ratingString;
@@ -78,6 +80,8 @@ BOOL developmentEnabled(void);
 @property(nonatomic, retain) NSString *unread;
 @property(nonatomic, retain) UIColor *nameColor;
 @property(atomic, assign) int crown;
+/// Effect id from the server, 0 = none (see NameEffect).
+@property(nonatomic, assign) NSInteger nameEffect;
 - (NSAttributedString *)attributedName;
 + (NSString *)replaceSmileys:(NSString *)message;
 @end
@@ -128,6 +132,9 @@ BOOL developmentEnabled(void);
 @property(atomic, assign) BOOL isKid;
 /// YES once the dashboard flags set isKid for the current login; reset on login change.
 @property(atomic, assign) BOOL kidStatusKnown;
+/// The saved name effect (0 = nothing picked yet), and whether this player may change it.
+@property(atomic, assign) NSInteger nameEffectChoice;
+@property(atomic, assign) BOOL canChooseNameEffect;
 @property(atomic, assign, getter=subscriber, setter=setSubscriber:)
     BOOL subscriber;
 @property(atomic, assign, getter=showAds, setter=setShowAds:) BOOL showAds;

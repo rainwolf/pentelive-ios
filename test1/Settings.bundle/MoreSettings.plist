@@ -75,6 +75,16 @@
 			<false/>
 		</dict>
 		<dict>
+			<key>Type</key>
+			<string>PSToggleSwitchSpecifier</string>
+			<key>Title</key>
+			<string>Name effects despite Reduce Motion</string>
+			<key>Key</key>
+			<string>nameEffectsAnyway</string>
+			<key>DefaultValue</key>
+			<false/>
+		</dict>
+		<dict>
 			<key>FooterText</key>
 			<string>Loading avatars will use more data and is preferred on faster connections</string>
 			<key>Type</key>
@@ -117,6 +127,16 @@
 			<string>changeColorButton</string>
 			<key>Title</key>
 			<string>Change my name color</string>
+			<key>IASKTextAlignment</key>
+			<string>IASKUITextAlignmentCenter</string>
+			<key>Type</key>
+			<string>IASKButtonSpecifier</string>
+		</dict>
+		<dict>
+			<key>Key</key>
+			<string>nameEffectButton</string>
+			<key>Title</key>
+			<string>Name effect</string>
 			<key>IASKTextAlignment</key>
 			<string>IASKUITextAlignmentCenter</string>
 			<key>Type</key>

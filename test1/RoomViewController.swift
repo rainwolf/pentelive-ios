@@ -41,6 +41,7 @@ class PlayerTableCell: UITableViewCell {
     var socket: PenteLiveSocket!
     var segmentControl = UISegmentedControl(items: [NSLocalizedString("players", comment: ""), NSLocalizedString("tables", comment: "")])
     var playersAndTables = TablesAndPlayer()
+    let nameEffects = NameEffects()
     var tableView: UITableView = .init()
     var textView: UITextView = .init()
     var textField = UITextField()
@@ -245,6 +246,7 @@ class PlayerTableCell: UITableViewCell {
             
             cell.textLabel?.font = UIFont(name: "HelveticaNeue", size: 16)
             cell.textLabel?.attributedText = player.getNameString()
+            nameEffects.bind(cell.textLabel, name: player.name, row: nil, effect: player.nameEffect, hasColor: player.subscriber && player.hasColor)
             cell.textLabel?.numberOfLines = 0
             cell.detailTextLabel?.attributedText = player.getRatingString(game: 1)
             cell.selectionStyle = .none
@@ -282,6 +284,14 @@ class PlayerTableCell: UITableViewCell {
         }
     }
     
+    func tableView(_: UITableView, willDisplay cell: UITableViewCell, forRowAt _: IndexPath) {
+        nameEffects.willDisplay(cell.textLabel)
+    }
+
+    func tableView(_: UITableView, didEndDisplaying cell: UITableViewCell, forRowAt _: IndexPath) {
+        nameEffects.didEndDisplaying(cell.textLabel)
+    }
+
     func tableView(_: UITableView, didSelectRowAt indexPath: IndexPath) {
         if isArena {
             arenaTableTapped(tableId: displayedTableKeys[indexPath.row])
@@ -410,6 +420,7 @@ class PlayerTableCell: UITableViewCell {
         }
         //        player.color = UIColor.black
         player.subscriber = playerData["unlimitedTBGames"] as! Bool
+        player.nameEffect = playerData["nameEffect"] as? Int ?? 0
         if wantsToSeeAvatars, player.subscriber {
             pentePlayer?.addUser(playerName)
         }
@@ -463,6 +474,7 @@ class PlayerTableCell: UITableViewCell {
             player.color = UIColor.black
         }
         player.subscriber = playerData["unlimitedTBGames"] as! Bool
+        player.nameEffect = playerData["nameEffect"] as? Int ?? 0
         DispatchQueue.main.async {
             self.playersAndTables.addPlayer(player: player)
             self.playerNamesArray = Array(self.playersAndTables.players.keys)

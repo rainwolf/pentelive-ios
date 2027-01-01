@@ -100,7 +100,7 @@ final class StoreViewControllerTests: XCTestCase {
         XCTAssertEqual(label(s, "store.yearly.title")?.text, "1 year subscription")
         XCTAssertEqual(label(s, "store.yearly.price")?.text, "$9.99 / year")
         XCTAssertEqual(label(s, "store.yearly.benefits")?.text,
-                       "\u{2022} No play limits\n\u{2022} Request undo in turn-based games\n\u{2022} Name colour and avatar\n\u{2022} Database access")
+                       "\u{2022} Accept public invitations without limits\n\u{2022} Follow as many players as you like\n\u{2022} Request undo in turn-based games\n\u{2022} Keep private notes on your games\n\u{2022} Hide your games from public view\n\u{2022} Alert friends and followers when you want to play live\n\u{2022} Set your name colour and avatar\n\u{2022} Search the game database")
         XCTAssertEqual(label(s, "store.yearly.disclosure")?.text, StoreViewController.disclosureText)
         XCTAssertEqual(button(s, "store.yearly.subscribe")?.configuration?.title, "Subscribe")
         XCTAssertEqual(button(s, "store.yearly.subscribe")?.isEnabled, true)
@@ -110,7 +110,7 @@ final class StoreViewControllerTests: XCTestCase {
         XCTAssertFalse(shown(label(s, "store.yearly.overlap"), in: s))
 
         XCTAssertEqual(label(s, "store.month.title")?.text, "1 month pass")
-        XCTAssertEqual(label(s, "store.month.detail")?.text, "31 days")
+        XCTAssertEqual(label(s, "store.month.detail")?.text, "31 days of all subscriber features. Does not renew.")
         XCTAssertEqual(button(s, "store.month.buy")?.configuration?.title, "Buy 1 month: $1.99")
         XCTAssertFalse(shown(label(s, "store.month.note"), in: s))
 

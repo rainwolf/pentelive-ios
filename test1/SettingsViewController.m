@@ -230,6 +230,12 @@ static NSString *PenteHexStringForColor(UIColor *color) {
         [hidden addObject:@"deleteAccountButton"];
         [hidden addObject:@"deleteAccountGroup"]; // and its footer
     }
+    if (!loggedIn || !self.navC.player.canChooseNameEffect) {
+        [hidden addObject:@"nameEffectButton"];
+    }
+    if (!UIAccessibilityIsReduceMotionEnabled()) {
+        [hidden addObject:NameEffects.playAnywayKey];
+    }
     self.hiddenKeys = hidden;
     [self setShowCreditsFooter:YES];
     [self setTitle:@"Settings"];
@@ -308,6 +314,13 @@ static NSString *PenteHexStringForColor(UIColor *color) {
         KidAccountsViewController *kids = [[KidAccountsViewController alloc] init];
         kids.player = self.navC.player;
         [self.navigationController pushViewController:kids animated:YES];
+        return;
+    }
+    if ([specifier.key isEqualToString:@"nameEffectButton"]) {
+        [self.navigationController
+            pushViewController:[[NameEffectViewController alloc]
+                                   initWithPlayer:self.navC.player]
+                      animated:YES];
         return;
     }
     if ([specifier.key isEqualToString:@"deleteAccountButton"]) {

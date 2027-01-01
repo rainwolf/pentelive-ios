@@ -271,7 +271,7 @@ final class StoreCardView: UIView {
     private func fillStaticText() {
         yearlyTitle.text = NSLocalizedString("1 year subscription", comment: "")
         yearlyBenefits.text = NSLocalizedString(
-            "\u{2022} No play limits\n\u{2022} Request undo in turn-based games\n\u{2022} Name colour and avatar\n\u{2022} Database access",
+            "\u{2022} Accept public invitations without limits\n\u{2022} Follow as many players as you like\n\u{2022} Request undo in turn-based games\n\u{2022} Keep private notes on your games\n\u{2022} Hide your games from public view\n\u{2022} Alert friends and followers when you want to play live\n\u{2022} Set your name colour and avatar\n\u{2022} Search the game database",
             comment: "")
         yearlyOwned.text = NSLocalizedString("You already have this subscription. Use Manage subscription below.",
                                              comment: "")
@@ -283,7 +283,7 @@ final class StoreCardView: UIView {
         privacyButton.configuration?.title = NSLocalizedString("Privacy Policy", comment: "")
         eulaButton.configuration?.title = NSLocalizedString("Terms of Use (EULA)", comment: "")
         monthTitle.text = NSLocalizedString("1 month pass", comment: "")
-        monthDetail.text = NSLocalizedString("31 days", comment: "")
+        monthDetail.text = NSLocalizedString("31 days of all subscriber features. Does not renew.", comment: "")
         monthNote.text = NSLocalizedString("Your pass starts when your current access ends.", comment: "")
         vacationTitle.text = NSLocalizedString("Extra vacation days (no subscription required)", comment: "")
         restoreButton.configuration?.title = NSLocalizedString("Restore purchases", comment: "")

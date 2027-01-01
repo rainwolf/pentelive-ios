@@ -63,6 +63,7 @@ enum DashboardMapping {
             g.ratedNot = w.rated?.value
             g.nameColor = uiColor(fromRGB: w.opponentColor ?? 0)
             g.crown = Int32(w.opponentTourneyWinner ?? 0)
+            g.nameEffect = w.opponentEffect ?? 0
             if g.nameColor != black, let n = g.opponentName { avatars.append(n) }
             return g
         }
@@ -78,6 +79,7 @@ enum DashboardMapping {
             g.ratedNot = w.rated?.value
             g.nameColor = uiColor(fromRGB: w.opponentColor ?? 0)
             g.crown = Int32(w.opponentTourneyWinner ?? 0)
+            g.nameEffect = w.opponentEffect ?? 0
             if g.nameColor != black, let n = g.opponentName { avatars.append(n) }
             return g
         }
@@ -93,6 +95,7 @@ enum DashboardMapping {
             g.ratedNot = w.rated?.value
             g.nameColor = uiColor(fromRGB: w.inviterColor ?? 0)
             g.crown = Int32(w.inviterTourneyWinner ?? 0)
+            g.nameEffect = w.inviterEffect ?? 0
             if g.nameColor != black, let n = g.opponentName { avatars.append(n) }
             return g
         }
@@ -112,6 +115,7 @@ enum DashboardMapping {
             m.timeStamp = w.date
             m.nameColor = uiColor(fromRGB: w.fromColor ?? 0)
             m.crown = Int32(w.fromTourneyWinner ?? 0)
+            m.nameEffect = w.fromEffect ?? 0
             if m.nameColor != black, let n = m.author { avatars.append(n) }
             return m
         }
@@ -170,7 +174,9 @@ enum DashboardMapping {
             tbRatings: tbRatings,
             livePlayers: p?.livePlayers?.value ?? "0",
             onlineFollowing: p?.onlineFollowing?.value ?? "0",
-            isKid: !(p?.parentPid?.value ?? "").isEmpty)
+            isKid: !(p?.parentPid?.value ?? "").isEmpty,
+            nameEffectChoice: p?.nameEffectChoice ?? 0,
+            canChooseNameEffect: p?.canChooseNameEffect ?? false)
 
         return Dashboard(sentInvitations: sent, invitations: received,
                          activeGames: activeMine, nonActiveGames: activeOpp,

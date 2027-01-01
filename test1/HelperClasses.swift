@@ -15,6 +15,15 @@ class LivePlayer: NSObject {
     var subscriber = false
     var crown: Int = 0
     var muted: Bool = false
+    /// Effect id from the server, 0 = none (see NameEffect).
+    var nameEffect = 0
+
+    /// Black is what players without a paid colour get.
+    var hasColor: Bool {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0
+        color?.getRed(&r, green: &g, blue: &b, alpha: nil)
+        return r + g + b > 0
+    }
     
     init(name: String) {
         self.name = name
