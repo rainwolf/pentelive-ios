@@ -49,7 +49,7 @@ final class KidModeTests: XCTestCase {
     func testSettingsHiddenKeysMatchExistingRulesForNonKids() {
         XCTAssertEqual(KidMode.settingsHiddenKeys(loggedIn: false, subscriber: false, isKid: false),
                        ["SubscribeButton", "StoreButton", "blockedPlayersButton", "kidAccountsButton", "deleteAccountButton",
-                        "deleteAccountGroup"])
+                        "deleteAccountGroup", "nameEffectButton"])
         XCTAssertEqual(KidMode.settingsHiddenKeys(loggedIn: true, subscriber: true, isKid: false),
                        ["SubscribeButton", "SignUpButton", "SignUpLabel", "personalizeAds"])
         XCTAssertEqual(KidMode.settingsHiddenKeys(loggedIn: true, subscriber: false, isKid: false),
@@ -67,6 +67,6 @@ final class KidModeTests: XCTestCase {
         // isKid is ignored when logged out (a stale flag from the previous login).
         XCTAssertEqual(KidMode.settingsHiddenKeys(loggedIn: false, subscriber: false, isKid: true),
                        ["SubscribeButton", "StoreButton", "blockedPlayersButton", "kidAccountsButton", "deleteAccountButton",
-                        "deleteAccountGroup"])
+                        "deleteAccountGroup", "nameEffectButton"])
     }
 }
