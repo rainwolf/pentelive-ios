@@ -66,14 +66,14 @@ final class StoreCardView: UIView {
     private let statusLabel = StoreViewController.makeLabel(.body, "store.status", color: .secondaryLabel)
     private let headerLabel = StoreViewController.makeLabel(.headline, "store.subscribedUntil")
 
-    private let yearlyCard = StoreCardView(identifier: "store.yearly")
-    private let yearlyTitle = StoreViewController.makeLabel(.title3, "store.yearly.title")
-    private let yearlyBenefits = StoreViewController.makeLabel(.body, "store.yearly.benefits")
-    private let yearlyPrice = StoreViewController.makeLabel(.headline, "store.yearly.price")
-    private let yearlyOverlap = StoreViewController.makeLabel(.footnote, "store.yearly.overlap", color: .systemOrange)
-    private let yearlyOwned = StoreViewController.makeLabel(.footnote, "store.yearly.owned", color: .secondaryLabel)
-    private let subscribeButton = StoreViewController.makeButton(filled: true, "store.yearly.subscribe")
-    private let yearlyDisclosure = StoreViewController.makeLabel(.caption1, "store.yearly.disclosure", color: .secondaryLabel)
+    private let tierStack = UIStackView()
+    private var drawnTierCards: [StoreScreenModel.TierCard]?
+    private var tierButtons: [UIButton] = []
+    private static let tierPrefix = "store.tier."
+    private static let tierButtonSuffix = ".button"
+    /// The disclosure and the two links, below the last tier card.
+    private let tierFooter = UIStackView()
+    private let disclosureLabel = StoreViewController.makeLabel(.caption1, "store.disclosure", color: .secondaryLabel)
     private let privacyButton = StoreViewController.makeButton(filled: false, "store.privacy")
     private let eulaButton = StoreViewController.makeButton(filled: false, "store.eula")
 
@@ -130,8 +130,81 @@ final class StoreCardView: UIView {
     }
 
     static func subscribedUntilText(_ date: Date) -> String {
-        String(format: NSLocalizedString("Subscribed until %@", comment: ""),
-               DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .none))
+        String(format: NSLocalizedString("Subscribed until %@", comment: ""), mediumDate(date))
+    }
+
+    private static func mediumDate(_ date: Date) -> String {
+        DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .none)
+    }
+
+    // MARK: - Tier card texts
+
+    static func actionTitle(_ action: StoreScreenModel.TierAction, tier: StoreTier) -> String {
+        switch action {
+        case .subscribe:
+            return NSLocalizedString("Subscribe", comment: "")
+        case .moveUp:
+            return String(format: NSLocalizedString("Move up to %@", comment: ""), tier.title)
+        case .moveDown:
+            return NSLocalizedString("Move down at renewal", comment: "")
+        }
+    }
+
+    /// What happens with the money and the current plan, or nil.
+    static func actionDetail(_ action: StoreScreenModel.TierAction, tier: StoreTier) -> String? {
+        func planName(_ tier: StoreTier?) -> String {
+            tier?.title ?? NSLocalizedString("your current plan", comment: "")
+        }
+        switch action {
+        case .subscribe:
+            return nil
+        case .moveUp(let from):
+            return String(format: NSLocalizedString(
+                "%1$@ starts now. Apple charges the yearly price and refunds the unused part of %2$@.",
+                comment: ""), tier.title, planName(from))
+        case .moveDown(let from, let keepUntil):
+            return String(format: NSLocalizedString("You keep %1$@ until %2$@. Then %3$@ starts.", comment: ""),
+                          planName(from), mediumDate(keepUntil), tier.title)
+        }
+    }
+
+    static func noteText(_ note: StoreScreenModel.TierNote) -> String {
+        switch note {
+        case .renews(let date):
+            return String(format: NSLocalizedString("Your plan, renews on %@", comment: ""), mediumDate(date))
+        case .until(let date):
+            return String(format: NSLocalizedString("Your plan until %@", comment: ""), mediumDate(date))
+        case .startsOn(let date):
+            return String(format: NSLocalizedString("Starts on %@", comment: ""), mediumDate(date))
+        case .useManage:
+            return NSLocalizedString("To change your plan, use Manage subscription below.", comment: "")
+        case .fixPayment:
+            return NSLocalizedString("Fix the payment in the App Store: use Manage subscription below.", comment: "")
+        case .otherStore(let store):
+            return String(format: NSLocalizedString("You subscribe through %@. Change it there.", comment: ""),
+                          storeName(store))
+        case .overlap:
+            return NSLocalizedString(
+                "You already have access until the date above. A new subscription starts now and runs alongside your current access; it is not added on after it.",
+                comment: "")
+        case .alreadySubscribed:
+            return NSLocalizedString("You already have a subscription. Use Manage subscription below.", comment: "")
+        }
+    }
+
+    private static func storeName(_ store: String) -> String {
+        switch store {
+        case "google_play": return "Google Play"
+        case "app_store": return "App Store"
+        default: return NSLocalizedString("another store", comment: "")
+        }
+    }
+
+    private static func noteColor(_ note: StoreScreenModel.TierNote) -> UIColor {
+        switch note {
+        case .overlap, .fixPayment: return .systemOrange
+        default: return .secondaryLabel
+        }
     }
 
     // MARK: - Lifecycle
@@ -172,15 +245,7 @@ final class StoreCardView: UIView {
         headerLabel.text = model.subscribedUntil.map(Self.subscribedUntilText)
         headerLabel.isHidden = model.subscribedUntil == nil
 
-        if let yearly = model.yearly {
-            yearlyCard.isHidden = false
-            yearlyPrice.text = String(format: NSLocalizedString("%@ / year", comment: ""), yearly.price)
-            yearlyOwned.isHidden = !yearly.showOwnedHint
-            yearlyOverlap.isHidden = !yearly.showOverlapWarning
-            subscribeButton.isEnabled = model.buyEnabled && yearly.subscribeEnabled
-        } else {
-            yearlyCard.isHidden = true
-        }
+        drawTierCards(model)
 
         if let month = model.monthPass {
             monthCard.isHidden = false
@@ -223,6 +288,47 @@ final class StoreCardView: UIView {
         manageButton.isEnabled = true
     }
 
+    /// Rebuilt only when the cards changed, like the vacation packs: a rebuild
+    /// mid-tap would drop the tap.
+    private func drawTierCards(_ model: StoreScreenModel) {
+        if model.tierCards != drawnTierCards {
+            drawnTierCards = model.tierCards
+            tierStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+            tierButtons = []
+            model.tierCards.forEach { tierStack.addArrangedSubview(makeTierCard($0)) }
+        }
+        tierButtons.forEach { $0.isEnabled = model.buyEnabled }
+        tierStack.isHidden = model.tierCards.isEmpty
+        tierFooter.isHidden = model.tierCards.isEmpty
+    }
+
+    private func makeTierCard(_ card: StoreScreenModel.TierCard) -> StoreCardView {
+        let identifier = Self.tierPrefix + card.tier.productID
+        let view = StoreCardView(identifier: identifier)
+        func addLabel(_ style: UIFont.TextStyle, _ part: String, _ text: String, color: UIColor = .label) {
+            let label = Self.makeLabel(style, "\(identifier).\(part)", color: color)
+            label.text = text
+            view.content.addArrangedSubview(label)
+        }
+        addLabel(.title3, "title", card.tier.title)
+        addLabel(.body, "benefits", card.tier.benefits)
+        addLabel(.headline, "price", String(format: NSLocalizedString("%@ / year", comment: ""), card.price))
+        if let note = card.note {
+            addLabel(.footnote, "note", Self.noteText(note), color: Self.noteColor(note))
+        }
+        if let action = card.action {
+            let button = Self.makeButton(filled: true, identifier + Self.tierButtonSuffix)
+            button.configuration?.title = Self.actionTitle(action, tier: card.tier)
+            button.addTarget(self, action: #selector(tierTapped(_:)), for: .touchUpInside)
+            view.content.addArrangedSubview(button)
+            tierButtons.append(button)
+            if let detail = Self.actionDetail(action, tier: card.tier) {
+                addLabel(.footnote, "detail", detail, color: .secondaryLabel)
+            }
+        }
+        return view
+    }
+
     private func layOut() {
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.alwaysBounceVertical = true
@@ -249,10 +355,18 @@ final class StoreCardView: UIView {
         links.axis = .vertical
         links.alignment = .leading
         links.spacing = 0
-        for view in [yearlyTitle, yearlyBenefits, yearlyPrice, yearlyOverlap, yearlyOwned, subscribeButton,
-                     yearlyDisclosure, links] as [UIView] {
-            yearlyCard.content.addArrangedSubview(view)
-        }
+        tierStack.axis = .vertical
+        tierStack.alignment = .fill
+        tierStack.spacing = 16
+        tierStack.accessibilityIdentifier = "store.tiers"
+        tierFooter.axis = .vertical
+        tierFooter.alignment = .fill
+        tierFooter.spacing = 8
+        tierFooter.isLayoutMarginsRelativeArrangement = true
+        // In line with the text inside the cards.
+        tierFooter.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)
+        tierFooter.addArrangedSubview(disclosureLabel)
+        tierFooter.addArrangedSubview(links)
         for view in [monthTitle, monthDetail, monthNote, monthButton] as [UIView] {
             monthCard.content.addArrangedSubview(view)
         }
@@ -262,28 +376,18 @@ final class StoreCardView: UIView {
         for view in [vacationTitle, vacationDaysLeft, vacationButtons, vacationNote] as [UIView] {
             vacationCard.content.addArrangedSubview(view)
         }
-        for view in [statusLabel, headerLabel, yearlyCard, monthCard, vacationCard, restoreButton,
-                     manageButton] as [UIView] {
+        for view in [statusLabel, headerLabel, tierStack, tierFooter, monthCard, vacationCard,
+                     restoreButton, manageButton] as [UIView] {
             stack.addArrangedSubview(view)
         }
     }
 
     private func fillStaticText() {
-        yearlyTitle.text = NSLocalizedString("1 year subscription", comment: "")
-        yearlyBenefits.text = NSLocalizedString(
-            "\u{2022} Accept public invitations without limits\n\u{2022} Follow as many players as you like\n\u{2022} Request undo in turn-based games\n\u{2022} Keep private notes on your games\n\u{2022} Hide your games from public view\n\u{2022} Alert friends and followers when you want to play live\n\u{2022} Set your name colour and avatar\n\u{2022} Search the game database",
-            comment: "")
-        yearlyOwned.text = NSLocalizedString("You already have this subscription. Use Manage subscription below.",
-                                             comment: "")
-        yearlyOverlap.text = NSLocalizedString(
-            "You already have access until the date above. A new subscription starts now and runs alongside your current access; it is not added on after it.",
-            comment: "")
-        yearlyDisclosure.text = Self.disclosureText
-        subscribeButton.configuration?.title = NSLocalizedString("Subscribe", comment: "")
+        disclosureLabel.text = Self.disclosureText
         privacyButton.configuration?.title = NSLocalizedString("Privacy Policy", comment: "")
         eulaButton.configuration?.title = NSLocalizedString("Terms of Use (EULA)", comment: "")
         monthTitle.text = NSLocalizedString("1 month pass", comment: "")
-        monthDetail.text = NSLocalizedString("31 days of all subscriber features. Does not renew.", comment: "")
+        monthDetail.text = NSLocalizedString("31 days of all Supporter features. Does not renew.", comment: "")
         monthNote.text = NSLocalizedString("Your pass starts when your current access ends.", comment: "")
         vacationTitle.text = NSLocalizedString("Extra vacation days (no subscription required)", comment: "")
         restoreButton.configuration?.title = NSLocalizedString("Restore purchases", comment: "")
@@ -291,7 +395,6 @@ final class StoreCardView: UIView {
     }
 
     private func wireActions() {
-        subscribeButton.addTarget(self, action: #selector(subscribeTapped), for: .touchUpInside)
         monthButton.addTarget(self, action: #selector(monthTapped), for: .touchUpInside)
         privacyButton.addTarget(self, action: #selector(privacyTapped), for: .touchUpInside)
         eulaButton.addTarget(self, action: #selector(eulaTapped), for: .touchUpInside)
@@ -322,7 +425,11 @@ final class StoreCardView: UIView {
 
     // MARK: - Actions
 
-    @objc private func subscribeTapped() { buy(StoreProducts.yearly) }
+    @objc private func tierTapped(_ sender: UIButton) {
+        guard let identifier = sender.accessibilityIdentifier, identifier.hasPrefix(Self.tierPrefix),
+              identifier.hasSuffix(Self.tierButtonSuffix) else { return }
+        buy(String(identifier.dropFirst(Self.tierPrefix.count).dropLast(Self.tierButtonSuffix.count)))
+    }
 
     @objc private func monthTapped() { buy(StoreProducts.monthPass) }
 

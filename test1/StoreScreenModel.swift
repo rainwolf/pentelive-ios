@@ -30,13 +30,6 @@ struct StoreScreenModel: Equatable {
         }
     }
 
-    struct Yearly: Equatable {
-        let price: String
-        let subscribeEnabled: Bool
-        let showOwnedHint: Bool
-        let showOverlapWarning: Bool
-    }
-
     enum TierAction: Equatable {
         case subscribe
         /// From nil: a tier this app version does not know.
@@ -76,7 +69,6 @@ struct StoreScreenModel: Equatable {
     let status: Status
     /// Header "Subscribed until <medium date>", only when in the future.
     let subscribedUntil: Date?
-    let yearly: Yearly?
     /// In the server's order, low to high.
     let tierCards: [TierCard]
     let monthPass: MonthPass?
@@ -89,8 +81,8 @@ struct StoreScreenModel: Equatable {
                      products: [StoreProductInfo], canMakePayments: Bool, busy: Bool, now: Date,
                      calendar: Calendar = .current) -> StoreScreenModel {
         func only(_ status: Status, subscribedUntil: Date? = nil) -> StoreScreenModel {
-            StoreScreenModel(status: status, subscribedUntil: subscribedUntil, yearly: nil, tierCards: [],
-                             monthPass: nil, vacation: nil, buyEnabled: false, restoreEnabled: loggedIn && !busy)
+            StoreScreenModel(status: status, subscribedUntil: subscribedUntil, tierCards: [], monthPass: nil,
+                             vacation: nil, buyEnabled: false, restoreEnabled: loggedIn && !busy)
         }
         guard loggedIn else { return only(.loggedOut) }
         guard canMakePayments else { return only(.notAllowed) }
@@ -105,11 +97,6 @@ struct StoreScreenModel: Equatable {
         }
         guard !prices.isEmpty else { return only(.unavailable, subscribedUntil: future) }
 
-        let owned = info.hasActiveAppleSubscription
-        let yearly = prices[StoreProducts.yearly].map {
-            Yearly(price: $0, subscribeEnabled: !owned, showOwnedHint: owned,
-                   showOverlapWarning: future != nil && !owned)
-        }
         let tierCards = info.tiers.compactMap { id -> TierCard? in
             guard let tier = StoreTier.with(productID: id), let price = prices[id] else { return nil }
             let state = tierState(tier, info: info, now: now)
@@ -126,7 +113,7 @@ struct StoreScreenModel: Equatable {
         let vacation = options.isEmpty ? nil : Vacation(daysLeft: info.vacationDaysLeft,
                                                         nextYear: calendar.component(.year, from: now) + 1,
                                                         options: options)
-        return StoreScreenModel(status: .ready, subscribedUntil: future, yearly: yearly, tierCards: tierCards,
+        return StoreScreenModel(status: .ready, subscribedUntil: future, tierCards: tierCards,
                                 monthPass: monthPass, vacation: vacation, buyEnabled: !busy, restoreEnabled: !busy)
     }
 

@@ -39,7 +39,7 @@ final class StoreScreenModelTests: XCTestCase {
         let model = make(loggedIn: false, info: nil)
         XCTAssertEqual(model.status, .loggedOut)
         XCTAssertEqual(model.status.message, "Log in to buy")
-        XCTAssertNil(model.yearly)
+        XCTAssertEqual(model.tierCards, [])
         XCTAssertFalse(model.buyEnabled)
         XCTAssertFalse(model.restoreEnabled)
     }
@@ -48,7 +48,7 @@ final class StoreScreenModelTests: XCTestCase {
         let model = make(info: info(), canMakePayments: false)
         XCTAssertEqual(model.status, .notAllowed)
         XCTAssertEqual(model.status.message, "Purchases are not available on this device.")
-        XCTAssertNil(model.yearly)
+        XCTAssertEqual(model.tierCards, [])
         XCTAssertTrue(model.restoreEnabled)
     }
 
@@ -78,7 +78,7 @@ final class StoreScreenModelTests: XCTestCase {
     func testOnlyIdsTheGetListsAreOffered() {
         let model = make(info: info(products: ["month_pass", "vacation_30"], tiers: []))
         XCTAssertEqual(model.status, .ready)
-        XCTAssertNil(model.yearly)
+        XCTAssertEqual(model.tierCards, [])
         XCTAssertEqual(model.monthPass, StoreScreenModel.MonthPass(price: "$1.99", showStartsLaterNote: false))
         XCTAssertEqual(model.vacation?.options, [StoreScreenModel.VacationOption(productID: "vacation_30", days: 30, price: "$1.99")])
     }
@@ -88,7 +88,7 @@ final class StoreScreenModelTests: XCTestCase {
         XCTAssertEqual(model.status, .ready)
         XCTAssertNil(model.status.message)
         XCTAssertNil(model.subscribedUntil)
-        XCTAssertEqual(model.yearly, StoreScreenModel.Yearly(price: "$9.99", subscribeEnabled: true, showOwnedHint: false, showOverlapWarning: false))
+        assertCards(model.tierCards, (.subscribe, nil), (.subscribe, nil))
         XCTAssertEqual(model.monthPass, StoreScreenModel.MonthPass(price: "$1.99", showStartsLaterNote: false))
         XCTAssertEqual(model.vacation, StoreScreenModel.Vacation(daysLeft: 12, nextYear: 2027, options: [
             StoreScreenModel.VacationOption(productID: "vacation_10", days: 10, price: "$0.99"),
@@ -103,7 +103,7 @@ final class StoreScreenModelTests: XCTestCase {
         let until = now.addingTimeInterval(100 * 86_400)
         let model = make(info: info(until: until, owned: true))
         XCTAssertEqual(model.subscribedUntil, until)
-        XCTAssertEqual(model.yearly, StoreScreenModel.Yearly(price: "$9.99", subscribeEnabled: false, showOwnedHint: true, showOverlapWarning: false))
+        assertCards(model.tierCards, (nil, .alreadySubscribed), (nil, .alreadySubscribed))
         XCTAssertNil(model.monthPass)
         XCTAssertNotNil(model.vacation)
     }
@@ -112,14 +112,14 @@ final class StoreScreenModelTests: XCTestCase {
         let until = now.addingTimeInterval(20 * 86_400)
         let model = make(info: info(until: until))
         XCTAssertEqual(model.subscribedUntil, until)
-        XCTAssertEqual(model.yearly, StoreScreenModel.Yearly(price: "$9.99", subscribeEnabled: true, showOwnedHint: false, showOverlapWarning: true))
+        assertCards(model.tierCards, (.subscribe, .overlap), (.subscribe, .overlap))
         XCTAssertEqual(model.monthPass, StoreScreenModel.MonthPass(price: "$1.99", showStartsLaterNote: true))
     }
 
     func testPastAccessShowsNoHeaderAndNoNotes() {
         let model = make(info: info(until: now.addingTimeInterval(-86_400)))
         XCTAssertNil(model.subscribedUntil)
-        XCTAssertEqual(model.yearly?.showOverlapWarning, false)
+        assertCards(model.tierCards, (.subscribe, nil), (.subscribe, nil))
         XCTAssertEqual(model.monthPass?.showStartsLaterNote, false)
     }
 

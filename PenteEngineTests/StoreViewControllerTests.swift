@@ -62,6 +62,11 @@ final class StoreViewControllerTests: XCTestCase {
     }
 
     private let future = StoreFixtures.fixedNow.addingTimeInterval(30 * 86_400)
+    private func plan(_ tier: StoreTier, renewsAs: String? = nil) -> StoreInfo {
+        StoreFixtures.info(subscribedUntil: future, hasActive: true, plan: .subscription(StoreSubscription(
+            productID: tier.productID, rank: tier.rank, expires: future, state: .active, willRenew: true, renewsAs: renewsAs)))
+    }
+    private var day: String { DateFormatter.localizedString(from: future, dateStyle: .medium, timeStyle: .none) }
 
     func testStatusStatesShowOnlyTheirMessage() {
         let cases: [(StoreScreenModel, String)] = [
@@ -75,7 +80,9 @@ final class StoreViewControllerTests: XCTestCase {
             let s = store(state)
             XCTAssertEqual(label(s, "store.status")?.text, text)
             XCTAssertTrue(shown(label(s, "store.status"), in: s), text)
-            XCTAssertFalse(shown(s.view.storeFind("store.yearly", as: UIView.self), in: s), text)
+            XCTAssertFalse(shown(s.view.storeFind("store.tiers", as: UIView.self), in: s), text)
+            XCTAssertFalse(shown(label(s, "store.disclosure"), in: s), text)
+            XCTAssertFalse(shown(button(s, "store.privacy"), in: s), text)
             XCTAssertFalse(shown(s.view.storeFind("store.month", as: UIView.self), in: s), text)
             XCTAssertFalse(shown(s.view.storeFind("store.vacation", as: UIView.self), in: s), text)
             XCTAssertTrue(shown(button(s, "store.manage"), in: s), "Manage subscription is always visible")
@@ -97,20 +104,28 @@ final class StoreViewControllerTests: XCTestCase {
         let s = store(model())
         XCTAssertFalse(shown(label(s, "store.status"), in: s))
         XCTAssertFalse(shown(label(s, "store.subscribedUntil"), in: s))
-        XCTAssertEqual(label(s, "store.yearly.title")?.text, "1 year subscription")
-        XCTAssertEqual(label(s, "store.yearly.price")?.text, "$9.99 / year")
-        XCTAssertEqual(label(s, "store.yearly.benefits")?.text,
+        XCTAssertEqual(label(s, "store.tier.1YRNOADSORLIMITS.title")?.text, "Supporter")
+        XCTAssertEqual(label(s, "store.tier.1YRNOADSORLIMITS.price")?.text, "$9.99 / year")
+        XCTAssertEqual(label(s, "store.tier.1YRNOADSORLIMITS.benefits")?.text,
                        "\u{2022} Accept public invitations without limits\n\u{2022} Follow as many players as you like\n\u{2022} Request undo in turn-based games\n\u{2022} Keep private notes on your games\n\u{2022} Hide your games from public view\n\u{2022} Alert friends and followers when you want to play live\n\u{2022} Set your name colour and avatar\n\u{2022} Search the game database")
-        XCTAssertEqual(label(s, "store.yearly.disclosure")?.text, StoreViewController.disclosureText)
-        XCTAssertEqual(button(s, "store.yearly.subscribe")?.configuration?.title, "Subscribe")
-        XCTAssertEqual(button(s, "store.yearly.subscribe")?.isEnabled, true)
+        XCTAssertEqual(label(s, "store.tier.tier2_yearly.title")?.text, "Patron")
+        XCTAssertEqual(label(s, "store.tier.tier2_yearly.price")?.text, "$19.99 / year")
+        XCTAssertEqual(label(s, "store.tier.tier2_yearly.benefits")?.text,
+                       "Everything in Supporter, plus:\n\u{2022} An animated name")
+        for id in ["1YRNOADSORLIMITS", "tier2_yearly"] {
+            XCTAssertEqual(button(s, "store.tier.\(id).button")?.configuration?.title, "Subscribe")
+            XCTAssertEqual(button(s, "store.tier.\(id).button")?.isEnabled, true)
+            XCTAssertFalse(shown(label(s, "store.tier.\(id).note"), in: s))
+            XCTAssertFalse(shown(label(s, "store.tier.\(id).detail"), in: s))
+        }
+        XCTAssertEqual(label(s, "store.disclosure")?.text, StoreViewController.disclosureText)
+        XCTAssertTrue(shown(label(s, "store.disclosure"), in: s))
+        XCTAssertTrue(shown(button(s, "store.privacy"), in: s))
         XCTAssertEqual(button(s, "store.privacy")?.configuration?.title, "Privacy Policy")
         XCTAssertEqual(button(s, "store.eula")?.configuration?.title, "Terms of Use (EULA)")
-        XCTAssertFalse(shown(label(s, "store.yearly.owned"), in: s))
-        XCTAssertFalse(shown(label(s, "store.yearly.overlap"), in: s))
 
         XCTAssertEqual(label(s, "store.month.title")?.text, "1 month pass")
-        XCTAssertEqual(label(s, "store.month.detail")?.text, "31 days of all subscriber features. Does not renew.")
+        XCTAssertEqual(label(s, "store.month.detail")?.text, "31 days of all Supporter features. Does not renew.")
         XCTAssertEqual(button(s, "store.month.buy")?.configuration?.title, "Buy 1 month: $1.99")
         XCTAssertFalse(shown(label(s, "store.month.note"), in: s))
 
@@ -123,32 +138,46 @@ final class StoreViewControllerTests: XCTestCase {
         XCTAssertTrue(shown(button(s, "store.restore"), in: s))
     }
 
-    func testOwnedSubscriptionDisablesSubscribeAndHidesTheMonthPass() {
-        let s = store(model(info: StoreFixtures.info(subscribedUntil: future, hasActive: true)))
+    func testOwnedSubscriptionHidesTheMonthPass() {
+        let s = store(model(info: plan(.supporter)))
         XCTAssertEqual(label(s, "store.subscribedUntil")?.text, StoreViewController.subscribedUntilText(future))
         XCTAssertTrue(shown(label(s, "store.subscribedUntil"), in: s))
-        XCTAssertEqual(button(s, "store.yearly.subscribe")?.isEnabled, false)
-        XCTAssertTrue(shown(label(s, "store.yearly.owned"), in: s))
-        XCTAssertEqual(label(s, "store.yearly.owned")?.text,
-                       "You already have this subscription. Use Manage subscription below.")
-        XCTAssertFalse(shown(label(s, "store.yearly.overlap"), in: s))
         XCTAssertFalse(shown(s.view.storeFind("store.month", as: UIView.self), in: s))
         XCTAssertTrue(shown(s.view.storeFind("store.vacation", as: UIView.self), in: s), "D4: never gated")
     }
 
+    func testAnUnreadableSubscriptionShowsNoBuyButton() {
+        let s = store(model(info: StoreFixtures.info(subscribedUntil: future, hasActive: true)))
+        for id in ["1YRNOADSORLIMITS", "tier2_yearly"] {
+            XCTAssertFalse(shown(button(s, "store.tier.\(id).button"), in: s))
+            XCTAssertEqual(label(s, "store.tier.\(id).note")?.text,
+                           "You already have a subscription. Use Manage subscription below.")
+            XCTAssertEqual(label(s, "store.tier.\(id).note")?.textColor, .secondaryLabel)
+        }
+    }
+
+    func testWithoutATierCardTheDisclosureIsHidden() {
+        let s = store(model(info: StoreFixtures.info(tiers: [])))
+        XCTAssertTrue(shown(s.view.storeFind("store.month", as: UIView.self), in: s))
+        XCTAssertFalse(shown(s.view.storeFind("store.tiers", as: UIView.self), in: s))
+        XCTAssertFalse(shown(label(s, "store.disclosure"), in: s))
+        XCTAssertFalse(shown(button(s, "store.eula"), in: s))
+    }
+
     func testAccessFromElsewhereShowsTheOverlapWarningAndThePassNote() {
         let s = store(model(info: StoreFixtures.info(subscribedUntil: future, hasActive: false)))
-        XCTAssertTrue(shown(label(s, "store.yearly.overlap"), in: s))
-        XCTAssertEqual(label(s, "store.yearly.overlap")?.text,
+        XCTAssertTrue(shown(label(s, "store.tier.1YRNOADSORLIMITS.note"), in: s))
+        XCTAssertEqual(label(s, "store.tier.1YRNOADSORLIMITS.note")?.textColor, .systemOrange)
+        XCTAssertEqual(label(s, "store.tier.1YRNOADSORLIMITS.note")?.text,
                        "You already have access until the date above. A new subscription starts now and runs alongside your current access; it is not added on after it.")
-        XCTAssertEqual(button(s, "store.yearly.subscribe")?.isEnabled, true)
+        XCTAssertEqual(button(s, "store.tier.1YRNOADSORLIMITS.button")?.isEnabled, true)
         XCTAssertTrue(shown(label(s, "store.month.note"), in: s))
         XCTAssertEqual(label(s, "store.month.note")?.text, "Your pass starts when your current access ends.")
     }
 
     func testBusyDisablesEveryBuyButtonAndRestore() {
         let s = store(model(busy: true))
-        XCTAssertEqual(button(s, "store.yearly.subscribe")?.isEnabled, false)
+        XCTAssertEqual(button(s, "store.tier.1YRNOADSORLIMITS.button")?.isEnabled, false)
         XCTAssertEqual(button(s, "store.month.buy")?.isEnabled, false)
         XCTAssertEqual(button(s, "store.vacation.vacation_10")?.isEnabled, false)
         XCTAssertEqual(button(s, "store.restore")?.isEnabled, false)
@@ -160,7 +189,7 @@ final class StoreViewControllerTests: XCTestCase {
         await h.loadBoth()
         let s = store(nil, h)
         XCTAssertEqual(s.renderedModel?.status, .ready)
-        button(s, "store.yearly.subscribe")?.sendActions(for: .touchUpInside)
+        button(s, "store.tier.1YRNOADSORLIMITS.button")?.sendActions(for: .touchUpInside)
         await waitFor { h.source.purchasedProducts == [StoreProducts.yearly] }
         XCTAssertEqual(h.source.purchaseTokens, [StoreFixtures.tokenA])
     }
@@ -211,6 +240,58 @@ final class StoreViewControllerTests: XCTestCase {
         await waitFor { h.server.fetches == ["iostest"] && h.service.productsLoaded }
         await waitFor { s.renderedModel?.status == .ready }
         XCTAssertEqual(s.title, "Store")
+    }
+
+    func testASupporterCanMoveUp() {
+        let s = store(model(info: plan(.supporter)))
+        XCTAssertEqual(label(s, "store.tier.1YRNOADSORLIMITS.note")?.text, "Your plan, renews on \(day)")
+        XCTAssertFalse(shown(button(s, "store.tier.1YRNOADSORLIMITS.button"), in: s))
+        XCTAssertEqual(button(s, "store.tier.tier2_yearly.button")?.configuration?.title, "Move up to Patron")
+        XCTAssertEqual(label(s, "store.tier.tier2_yearly.detail")?.text, "Patron starts now. Apple charges the yearly price and refunds the unused part of Supporter.")
+    }
+
+    func testAPatronCanMoveDownAndSeesThePlannedChange() {
+        let s = store(model(info: plan(.patron)))
+        XCTAssertEqual(button(s, "store.tier.1YRNOADSORLIMITS.button")?.configuration?.title, "Move down at renewal")
+        XCTAssertEqual(label(s, "store.tier.1YRNOADSORLIMITS.detail")?.text, "You keep Patron until \(day). Then Supporter starts.")
+        s.modelOverride = model(info: plan(.patron, renewsAs: StoreProducts.yearly))
+        XCTAssertEqual(label(s, "store.tier.1YRNOADSORLIMITS.note")?.text, "Starts on \(day)")
+        XCTAssertEqual(label(s, "store.tier.tier2_yearly.note")?.text, "Your plan until \(day)")
+        XCTAssertFalse(shown(button(s, "store.tier.1YRNOADSORLIMITS.button"), in: s))
+    }
+
+    func testNoteTexts() {
+        for (note, text) in [(StoreScreenModel.TierNote.otherStore("google_play"), "You subscribe through Google Play. Change it there."),
+                             (.otherStore("app_store"), "You subscribe through App Store. Change it there."),
+                             (.otherStore("paypal"), "You subscribe through another store. Change it there."),
+                             (.fixPayment, "Fix the payment in the App Store: use Manage subscription below."),
+                             (.useManage, "To change your plan, use Manage subscription below."),
+                             (.alreadySubscribed, "You already have a subscription. Use Manage subscription below.")] {
+            XCTAssertEqual(StoreViewController.noteText(note), text)
+        }
+        XCTAssertEqual(StoreViewController.actionDetail(.moveDown(from: nil, keepUntil: future), tier: .supporter),
+                       "You keep your current plan until \(day). Then Supporter starts.")
+        XCTAssertEqual(StoreViewController.actionDetail(.moveUp(from: nil), tier: .patron),
+                       "Patron starts now. Apple charges the yearly price and refunds the unused part of your current plan.")
+    }
+
+    /// A change notification between touch down and touch up must not drop the tap.
+    func testCardsAreRebuiltOnlyWhenTheyChange() {
+        let s = store(model())
+        let before = button(s, "store.tier.tier2_yearly.button")
+        s.modelOverride = model(busy: true)
+        XCTAssertTrue(before === button(s, "store.tier.tier2_yearly.button"))
+        XCTAssertEqual(before?.isEnabled, false)
+        s.modelOverride = model(info: plan(.supporter))
+        XCTAssertFalse(before === button(s, "store.tier.tier2_yearly.button"))
+    }
+
+    func testPatronTapBuysPatron() async {
+        let h = StoreHarness()
+        await h.loadBoth()
+        let s = store(nil, h)
+        button(s, "store.tier.tier2_yearly.button")?.sendActions(for: .touchUpInside)
+        await waitFor { h.source.purchasedProducts == ["tier2_yearly"] }
     }
 
     func testEveryLabelFollowsDynamicType() {
