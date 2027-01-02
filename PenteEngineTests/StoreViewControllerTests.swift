@@ -341,6 +341,7 @@ final class StoreTextsTests: XCTestCase {
                 "%1$@ starts on %2$@.",
                 "%@ starts when your current plan ends.",
                 "Your plan has changed. Look at it and try again.",
+                "This subscription was not found for the Apple Account on this device. Change it on the device where you bought it.",
                 "31 days of all Supporter features. Does not renew.",
                 "Animated names come with Patron. Tap one to see it.",
                 "See Patron in the Store",

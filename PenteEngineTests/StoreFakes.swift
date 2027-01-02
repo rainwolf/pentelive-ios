@@ -86,6 +86,8 @@ final class FakeTransactionSource: TransactionSource {
     var purchaseOutcome: PurchaseOutcome = .cancelled
     /// Runs inside purchase before it answers (to lose the session mid-sheet).
     var onPurchase: (() -> Void)?
+    /// Runs inside latestEntitlements before it answers (to switch accounts mid-read).
+    var onEntitlements: (() -> Void)?
     var syncError: StoreSyncError?
     var manageResult = true
     /// Runs while the Manage sheet is open (to switch accounts under it).
@@ -121,6 +123,7 @@ final class FakeTransactionSource: TransactionSource {
 
     func latestEntitlements() async -> [StoreTransaction] {
         entitlementReads += 1
+        onEntitlements?()
         return entitlements
     }
 

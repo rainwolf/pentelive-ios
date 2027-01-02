@@ -181,7 +181,8 @@ import UIKit
 
     /// Always GETs first, so the token belongs to the account logged in at
     /// this moment; no purchase without that GET, nor when it shows that the
-    /// tier can no longer be bought the way the screen offered it.
+    /// tier can no longer be bought the way the screen offered it, nor when
+    /// the Apple Account on this device does not fit that offer.
     func buy(productID: String, scene: UIWindowScene?) async {
         guard !isBusy, let user = host.username else { return }
         isBusy = true
@@ -208,8 +209,14 @@ import UIKit
             let now = clock.now()
             let action = StoreScreenModel.tierState(requested, info: fresh, now: now).action
             let offered = shown.map { StoreScreenModel.tierState(requested, info: $0, now: now).action } ?? action
-            guard action != nil, offered == action else {
+            guard let action, offered == action else {
                 messages.show(.planChanged)
+                return
+            }
+            let refusal = await appleAccountRefusal(action, info: fresh)
+            guard host.username == user else { return }
+            if let refusal {
+                messages.show(refusal)
                 return
             }
         }
@@ -233,6 +240,21 @@ import UIKit
             messages.show(.pending) // arrives later on Transaction.updates
         case .failed:
             messages.show(.purchaseFailed)
+        }
+    }
+
+    /// Why the Apple Account on this device must not buy `action`, or nil.
+    /// Apple moves only a plan this Apple Account holds; for any other it
+    /// would sell a second subscription.
+    private func appleAccountRefusal(_ action: StoreScreenModel.TierAction, info: StoreInfo) async -> StoreMessage? {
+        let held = await source.latestEntitlements().filter { !$0.isRevoked }
+        switch action {
+        case .subscribe:
+            return nil
+        case .moveUp, .moveDown:
+            guard case .subscription(let plan) = info.plan,
+                  held.contains(where: { $0.productID == plan.productID }) else { return .notOnThisAppleAccount }
+            return nil
         }
     }
 

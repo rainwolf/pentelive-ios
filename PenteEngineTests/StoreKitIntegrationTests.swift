@@ -395,6 +395,8 @@ final class StoreKitIntegrationTests: XCTestCase {
         try await start()
         await buy(StoreProducts.yearly)
         await serve(.supporter, until: Date().addingTimeInterval(365 * 86_400))
+        let before = try await entitled(becoming: StoreProducts.yearly)
+        XCTAssertEqual(before, [StoreProducts.yearly])
 
         await buy(StoreProducts.patron)
 
@@ -414,6 +416,8 @@ final class StoreKitIntegrationTests: XCTestCase {
         let end = Date().addingTimeInterval(365 * 86_400)
         await buy(StoreProducts.patron)
         await serve(.patron, until: end)
+        let before = try await entitled(becoming: StoreProducts.patron)
+        XCTAssertEqual(before, [StoreProducts.patron])
 
         await buy(StoreProducts.yearly)
 

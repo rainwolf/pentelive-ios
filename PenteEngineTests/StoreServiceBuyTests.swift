@@ -297,6 +297,7 @@ final class StoreServiceBuyTests: XCTestCase {
         let h = StoreHarness()
         h.server.defaultInfo = info(.supporter)
         await h.service.loadInfo()
+        h.source.entitlements = [StoreFixtures.transaction(1)]
         h.source.purchaseOutcome = .transaction(StoreFixtures.transaction(2, product: "tier2_yearly"))
         await h.service.buy(productID: "tier2_yearly", scene: nil)
         XCTAssertEqual(h.source.purchasedProducts, ["tier2_yearly"])
@@ -310,6 +311,7 @@ final class StoreServiceBuyTests: XCTestCase {
         let h = StoreHarness()
         h.server.infoResults = [info(.patron), info(.patron, renewsAs: yearly)]   // buy's GET, then the reload
         h.server.defaultReply = reply
+        h.source.entitlements = [StoreFixtures.transaction(1, product: "tier2_yearly")]
         h.source.purchaseOutcome = .transaction(StoreFixtures.transaction(1, product: "tier2_yearly"))
         await h.service.buy(productID: yearly, scene: nil)
         XCTAssertEqual(h.server.posted, ["jws-1"], "sent to the server first")
@@ -343,6 +345,7 @@ final class StoreServiceBuyTests: XCTestCase {
         h.server.defaultInfo = info(.patron)
         h.server.defaultReply = .noReply
         h.server.onFetch = { if h.server.fetches.count == 2 { h.host.username = "graviton" } }
+        h.source.entitlements = [StoreFixtures.transaction(1, product: "tier2_yearly")]
         h.source.purchaseOutcome = .transaction(StoreFixtures.transaction(1, product: "tier2_yearly"))
         await h.service.buy(productID: yearly, scene: nil)
         XCTAssertEqual(h.server.posted, ["jws-1"])
@@ -361,6 +364,36 @@ final class StoreServiceBuyTests: XCTestCase {
             XCTAssertEqual(h.source.purchasedProducts, [])
             XCTAssertEqual(h.messages.shown, [.planChanged])
             XCTAssertFalse(h.service.isBusy)
+        }
+    }
+
+    /// The plan belongs to another Apple Account: Apple would sell a second subscription.
+    func testAMoveWithoutThePlanOnThisAppleAccountBuysNothing() async {
+        for (current, product) in [(StoreTier.supporter, "tier2_yearly"), (.patron, yearly)] {
+            for entitlements in [[], [StoreFixtures.transaction(1, product: product)],
+                                 [StoreFixtures.transaction(1, product: current.productID, revoked: true)]] {
+                let h = StoreHarness()
+                h.server.defaultInfo = info(current)
+                h.source.entitlements = entitlements
+                await h.service.buy(productID: product, scene: nil)
+                XCTAssertEqual(h.source.purchasedProducts, [], product)
+                XCTAssertEqual(h.messages.shown, [.notOnThisAppleAccount], product)
+                XCTAssertFalse(h.service.isBusy)
+            }
+        }
+        XCTAssertEqual(StoreMessage.notOnThisAppleAccount.text,
+                       "This subscription was not found for the Apple Account on this device. Change it on the device where you bought it.")
+    }
+
+    func testAMoveStopsAfterAnAccountSwitchDuringTheEntitlementRead() async {
+        for entitlements in [[], [StoreFixtures.transaction(1)]] {
+            let h = StoreHarness()
+            h.server.defaultInfo = info(.supporter)
+            h.source.entitlements = entitlements
+            h.source.onEntitlements = { h.host.username = "graviton" }
+            await h.service.buy(productID: "tier2_yearly", scene: nil)
+            XCTAssertEqual(h.source.purchasedProducts, [])
+            XCTAssertEqual(h.messages.shown, [])
         }
     }
 

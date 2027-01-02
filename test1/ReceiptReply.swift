@@ -92,6 +92,8 @@ enum StoreMessage: Equatable {
     case startsLater(title: String, on: Date?)
     /// The screen showed another plan than the server has now.
     case planChanged
+    /// A move of a plan that another Apple Account holds.
+    case notOnThisAppleAccount
 
     var text: String {
         switch self {
@@ -122,6 +124,8 @@ enum StoreMessage: Equatable {
             return String(format: NSLocalizedString("%@ starts when your current plan ends.", comment: ""), title)
         case .planChanged:
             return NSLocalizedString("Your plan has changed. Look at it and try again.", comment: "")
+        case .notOnThisAppleAccount:
+            return NSLocalizedString("This subscription was not found for the Apple Account on this device. Change it on the device where you bought it.", comment: "")
         }
     }
 }
