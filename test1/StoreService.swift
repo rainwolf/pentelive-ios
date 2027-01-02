@@ -180,7 +180,8 @@ import UIKit
     // MARK: - Buy
 
     /// Always GETs first, so the token belongs to the account logged in at
-    /// this moment; no purchase without that GET.
+    /// this moment; no purchase without that GET, nor when it shows that the
+    /// tier can no longer be bought the way the screen offered it.
     func buy(productID: String, scene: UIWindowScene?) async {
         guard !isBusy, let user = host.username else { return }
         isBusy = true
@@ -190,6 +191,7 @@ import UIKit
             notifyChange()
         }
 
+        let shown = info
         let result = await server.fetchInfo(username: user)
         guard host.username == user else { return }
         guard case .info(let fresh) = result else {
@@ -201,6 +203,17 @@ import UIKit
         infoFailed = false
         notifyChange()
 
+        let requested = StoreTier.with(productID: productID)
+        if let requested {
+            let now = clock.now()
+            let action = StoreScreenModel.tierState(requested, info: fresh, now: now).action
+            let offered = shown.map { StoreScreenModel.tierState(requested, info: $0, now: now).action } ?? action
+            guard action != nil, offered == action else {
+                messages.show(.planChanged)
+                return
+            }
+        }
+
         switch await source.purchase(productID: productID, token: fresh.appAccountToken, scene: scene) {
         case .transaction(let transaction):
             let reply = await send(transaction, user: user)
@@ -208,6 +221,10 @@ import UIKit
             // unfinished, silently, for this account's next post-login
             // resync. A plain logout still says the purchase is saved.
             if let current = host.username, current != user { return }
+            if let requested, transaction.productID != productID {
+                await finishMoveDown(to: requested, transaction: transaction, reply: reply, fresh: fresh, user: user)
+                return
+            }
             messages.show(reply.buyMessage)
             await handle([reply], for: [transaction], user: user)
         case .cancelled:
@@ -216,6 +233,23 @@ import UIKit
             messages.show(.pending) // arrives later on Transaction.updates
         case .failed:
             messages.show(.purchaseFailed)
+        }
+    }
+
+    /// A move down starts at the next renewal: StoreKit hands back the running
+    /// tier's transaction, so nothing was bought yet. Says when `requested`
+    /// starts, whether or not the server answered.
+    private func finishMoveDown(to requested: StoreTier, transaction: StoreTransaction, reply: StoreReply,
+                                fresh: StoreInfo, user: String) async {
+        await handle([reply], for: [transaction], user: user)
+        if !reply.isSuccess { await loadInfo() } // `handle` reloads after a success
+        // Another account logged in during the reload: nothing to tell it.
+        if let current = host.username, current != user { return }
+        switch reply {
+        case .shared, .invalidReceipt, .inactive:
+            messages.show(reply.buyMessage)
+        case .success, .renewal, .known, .retryLater, .noReply, .sessionLost:
+            messages.show(.startsLater(title: requested.title, on: info?.planExpires ?? fresh.planExpires))
         }
     }
 
@@ -398,11 +432,29 @@ import UIKit
 
     // MARK: - Manage subscription
 
+    /// After Apple's sheet closes, silently reports what it may have changed
+    /// and reloads. The URL fallback needs no such step: coming back from it is
+    /// a return to the foreground.
     func manageSubscriptions(in scene: UIWindowScene?) async {
+        let user = host.username
         if let scene = scene, await source.showManageSubscriptions(in: scene) {
+            if let user { await reportEntitlements(user: user) }
             return
         }
         openURL(Self.manageSubscriptionsURL)
+    }
+
+    private func reportEntitlements(user: String) async {
+        guard host.username == user else { return }
+        let entitlements = await source.latestEntitlements()
+        var replies: [StoreReply] = []
+        for entitlement in entitlements {
+            guard host.username == user else { return }
+            replies.append(await send(entitlement, user: user))
+        }
+        await handle(replies, for: entitlements, user: user)
+        guard host.username == user, !replies.contains(where: { $0.isSuccess }) else { return }
+        await loadInfo() // `handle` reloads after a success
     }
 
     // MARK: - Helpers
@@ -420,5 +472,13 @@ import UIKit
 
     private func notifyChange() {
         NotificationCenter.default.post(name: Self.didChangeNotification, object: self)
+    }
+}
+
+private extension StoreInfo {
+    /// When the App Store plan ends, if there is a readable one.
+    var planExpires: Date? {
+        guard case .subscription(let subscription) = plan else { return nil }
+        return subscription.expires
     }
 }

@@ -88,6 +88,8 @@ final class FakeTransactionSource: TransactionSource {
     var onPurchase: (() -> Void)?
     var syncError: StoreSyncError?
     var manageResult = true
+    /// Runs while the Manage sheet is open (to switch accounts under it).
+    var onManage: (() -> Void)?
     private(set) var manageCalls = 0
     private(set) var purchasedProducts: [String] = []
     private(set) var purchaseTokens: [UUID] = []
@@ -138,6 +140,7 @@ final class FakeTransactionSource: TransactionSource {
 
     func showManageSubscriptions(in scene: UIWindowScene) async -> Bool {
         manageCalls += 1
+        onManage?()
         return manageResult
     }
 }

@@ -88,6 +88,10 @@ enum StoreMessage: Equatable {
     case noPurchasesToRestore
     case upToDate
     case restoreFailed
+    /// A move down: the tier `title` takes over when the running one ends.
+    case startsLater(title: String, on: Date?)
+    /// The screen showed another plan than the server has now.
+    case planChanged
 
     var text: String {
         switch self {
@@ -111,6 +115,13 @@ enum StoreMessage: Equatable {
             return NSLocalizedString("Your purchases are up to date.", comment: "")
         case .restoreFailed:
             return NSLocalizedString("Restore failed, please try again later.", comment: "")
+        case .startsLater(let title, let date?):
+            return String(format: NSLocalizedString("%1$@ starts on %2$@.", comment: ""), title,
+                          DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .none))
+        case .startsLater(let title, nil):
+            return String(format: NSLocalizedString("%@ starts when your current plan ends.", comment: ""), title)
+        case .planChanged:
+            return NSLocalizedString("Your plan has changed. Look at it and try again.", comment: "")
         }
     }
 }
