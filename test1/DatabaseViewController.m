@@ -926,7 +926,7 @@
                                  @"filter by player name and winner. More "
                                  @"features will be added in the "
                                  @"future.\n\nThe database is open to "
-                                 @"subscribers or new users after their "
+                                 @"Supporters or new users after their "
                                  @"first "
                                  @"rated game in their first two months "
                                  @"only.",

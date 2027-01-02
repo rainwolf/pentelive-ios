@@ -88,6 +88,14 @@ enum StoreMessage: Equatable {
     case noPurchasesToRestore
     case upToDate
     case restoreFailed
+    /// A move down: the tier `title` takes over when the running one ends.
+    case startsLater(title: String, on: Date?)
+    /// The screen showed another plan than the server has now.
+    case planChanged
+    /// A move of a plan that another Apple Account holds.
+    case notOnThisAppleAccount
+    /// A lower tier tapped while the Apple Account already has `title`.
+    case appleAccountHas(title: String)
 
     var text: String {
         switch self {
@@ -111,6 +119,17 @@ enum StoreMessage: Equatable {
             return NSLocalizedString("Your purchases are up to date.", comment: "")
         case .restoreFailed:
             return NSLocalizedString("Restore failed, please try again later.", comment: "")
+        case .startsLater(let title, let date?):
+            return String(format: NSLocalizedString("%1$@ starts on %2$@.", comment: ""), title,
+                          DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .none))
+        case .startsLater(let title, nil):
+            return String(format: NSLocalizedString("%@ starts when your current plan ends.", comment: ""), title)
+        case .planChanged:
+            return NSLocalizedString("Your plan has changed. Look at it and try again.", comment: "")
+        case .notOnThisAppleAccount:
+            return NSLocalizedString("This subscription was not found for the Apple Account on this device. Change it on the device where you bought it.", comment: "")
+        case .appleAccountHas(let title):
+            return String(format: NSLocalizedString("The Apple Account on this device already has %@. If it is yours, use Restore purchases.", comment: ""), title)
         }
     }
 }

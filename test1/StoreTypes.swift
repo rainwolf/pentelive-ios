@@ -1,13 +1,40 @@
 import Foundation
 import UIKit
 
-/// The five App Store products (spec 1). Prices always come from StoreKit.
+/// One yearly subscription tier. A higher `rank` includes every lower one.
+struct StoreTier: Equatable {
+    let productID: String
+    let rank: Int
+    let title: String
+    let benefits: String
+
+    static let supporter = StoreTier(
+        productID: StoreProducts.yearly, rank: 1,
+        title: NSLocalizedString("Supporter", comment: ""),
+        benefits: NSLocalizedString(
+            "\u{2022} Accept public invitations without limits\n\u{2022} Follow as many players as you like\n\u{2022} Request undo in turn-based games\n\u{2022} Keep private notes on your games\n\u{2022} Hide your games from public view\n\u{2022} Alert friends and followers when you want to play live\n\u{2022} Set your name colour and avatar\n\u{2022} Search the game database",
+            comment: ""))
+    static let patron = StoreTier(
+        productID: StoreProducts.patron, rank: 2,
+        title: NSLocalizedString("Patron", comment: ""),
+        benefits: NSLocalizedString("Everything in Supporter, plus:\n\u{2022} An animated name", comment: ""))
+    /// Low to high.
+    static let all = [supporter, patron]
+
+    static func with(productID: String) -> StoreTier? {
+        all.first { $0.productID == productID }
+    }
+}
+
+/// The App Store products (spec 1). Prices always come from StoreKit.
 enum StoreProducts {
     static let yearly = "1YRNOADSORLIMITS"
+    static let patron = "tier2_yearly"
     static let monthPass = "month_pass"
     static let vacations = ["vacation_10", "vacation_30", "vacation_60"]
     static let vacationDays = ["vacation_10": 10, "vacation_30": 30, "vacation_60": 60]
-    static let all = [yearly, monthPass] + vacations
+    /// A third tier is one entry in `StoreTier.all`, its store products and its texts.
+    static let all = StoreTier.all.map(\.productID) + [monthPass] + vacations
 }
 
 /// A StoreKit product as the Store screen needs it.

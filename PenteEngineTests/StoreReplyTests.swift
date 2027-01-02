@@ -98,5 +98,10 @@ final class StoreReplyTests: XCTestCase {
         XCTAssertEqual(StoreMessage.pending.text, "Your purchase is waiting for approval")
         XCTAssertEqual(StoreMessage.couldNotReach.text, "Could not reach pente.org. Check your connection and try again.")
         XCTAssertEqual(StoreMessage.purchaseFailed.text, "The purchase could not be completed. Please try again later.")
+        let date = Date(timeIntervalSince1970: 1_791_000_000)
+        XCTAssertEqual(StoreMessage.startsLater(title: "Supporter", on: date).text,
+                       "Supporter starts on " + DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .none) + ".")
+        XCTAssertEqual(StoreMessage.startsLater(title: "Supporter", on: nil).text, "Supporter starts when your current plan ends.")
+        XCTAssertEqual(StoreMessage.planChanged.text, "Your plan has changed. Look at it and try again.")
     }
 }

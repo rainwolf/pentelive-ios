@@ -208,7 +208,7 @@ class SocialViewController: UIViewController, UITableViewDelegate, UITableViewDa
             do {
                 let htmlString = try String(contentsOf: URL(string: "https://www.pente.org/gameServer/social?follow=\(player)&mobile=")!, encoding: String.Encoding.utf8)
                 if htmlString.contains("non-subscribers. Subscribers can follow an unlimited number of players.") {
-                    self.showErrorAlert(alertMessage: NSLocalizedString("Non-subscribers can only follow 5 players or less.", comment: ""))
+                    self.showErrorAlert(alertMessage: NSLocalizedString("Only Supporters can follow more than 5 players.", comment: ""))
                 } else if htmlString.contains("database error, try again later") {
                     self.showErrorAlert(alertMessage: NSLocalizedString("Database error, please try again later.", comment: ""))
                 } else if htmlString.contains("player not found") {

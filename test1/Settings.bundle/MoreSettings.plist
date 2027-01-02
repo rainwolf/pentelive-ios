@@ -118,7 +118,7 @@
 		</dict>
 		<dict>
 			<key>FooterText</key>
-			<string>Name color changes and uploading an avatar is a subscriber-only feature</string>
+			<string>Changing your name color and uploading an avatar are Supporter features</string>
 			<key>Type</key>
 			<string>PSGroupSpecifier</string>
 		</dict>

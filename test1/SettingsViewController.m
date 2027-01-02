@@ -230,9 +230,6 @@ static NSString *PenteHexStringForColor(UIColor *color) {
         [hidden addObject:@"deleteAccountButton"];
         [hidden addObject:@"deleteAccountGroup"]; // and its footer
     }
-    if (!loggedIn || !self.navC.player.canChooseNameEffect) {
-        [hidden addObject:@"nameEffectButton"];
-    }
     if (!UIAccessibilityIsReduceMotionEnabled()) {
         [hidden addObject:NameEffects.playAnywayKey];
     }

@@ -432,8 +432,10 @@ final class NameEffectRenderingTests: XCTestCase {
 }
 
 final class NameEffectSettingsTests: XCTestCase {
-    private func screen(choice: Int) -> NameEffectViewController {
-        let player = PentePlayer()
+    private let player = PentePlayer()
+
+    private func screen(choice: Int, patron: Bool = true) -> NameEffectViewController {
+        player.canChooseNameEffect = patron
         player.playerName = "ann"
         player.myColor = .blue
         player.nameEffectChoice = choice
@@ -456,6 +458,77 @@ final class NameEffectSettingsTests: XCTestCase {
         let cell = vc.tableView(vc.tableView, cellForRowAt: IndexPath(row: 6, section: 0))
         XCTAssertEqual(cell.textLabel?.text, "ann")
         XCTAssertEqual(cell.detailTextLabel?.text, "No effect")
+    }
+
+    func testWithoutPatronEffectsPlayButNothingIsSaved() {
+        let vc = screen(choice: 3, patron: false)
+        XCTAssertEqual(vc.tableView(vc.tableView, numberOfRowsInSection: 0), 7)
+        XCTAssertEqual(checked(vc), [])
+        vc.tableView(vc.tableView, didSelectRowAt: IndexPath(row: 4, section: 0))
+        XCTAssertEqual(vc.choice, 3)
+        XCTAssertFalse(vc.saving)
+        XCTAssertEqual(vc.tableView.numberOfSections, 2)
+        XCTAssertEqual(vc.tableView(vc.tableView, titleForFooterInSection: 0), "Animated names come with Patron. Tap one to see it.")
+        let cell = vc.tableView(vc.tableView, cellForRowAt: IndexPath(row: 0, section: 1))
+        XCTAssertEqual(cell.textLabel?.text, "See Patron in the Store")
+    }
+
+    func testTheButtonOpensTheStore() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPad presents a form sheet, which needs a window")
+        let vc = screen(choice: 0, patron: false)
+        let nav = UINavigationController(rootViewController: vc)
+        vc.tableView(vc.tableView, didSelectRowAt: IndexPath(row: 0, section: 1))
+        XCTAssertTrue(nav.topViewController is StoreViewController)
+    }
+
+    func testBecomingAPatronUnlocksTheOpenScreen() {
+        let vc = screen(choice: 3, patron: false)
+        player.canChooseNameEffect = true
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        XCTAssertEqual(vc.tableView.numberOfSections, 1)
+        XCTAssertEqual(checked(vc), [2])
+        XCTAssertNil(vc.tableView(vc.tableView, titleForFooterInSection: 0))
+    }
+
+    /// The screen in a window, and a mark on the first row that a reload wipes.
+    private func shown(choice: Int, patron: Bool) throws -> (NameEffectViewController, () -> Bool, UIWindow) {
+        let vc = screen(choice: choice, patron: patron)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = vc
+        window.isHidden = false
+        window.layoutIfNeeded()
+        let first = IndexPath(row: 0, section: 0)
+        try XCTUnwrap(vc.tableView.cellForRow(at: first)).detailTextLabel?.text = "mark"
+        return (vc, {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            window.layoutIfNeeded()
+            return vc.tableView.cellForRow(at: first)?.detailTextLabel?.text != "mark"
+        }, window)
+    }
+
+    func testARefreshWithoutAChangeDoesNotReload() throws {
+        let (_, reloaded, window) = try shown(choice: 3, patron: true)
+        defer { window.isHidden = true }
+        player.nameEffectChoice = 3
+        player.canChooseNameEffect = true
+        XCTAssertFalse(reloaded())
+    }
+
+    func testTheSavedChoiceArrivingAloneMovesTheCheckmark() throws {
+        let (vc, reloaded, window) = try shown(choice: 0, patron: true)
+        defer { window.isHidden = true }
+        player.nameEffectChoice = 4
+        XCTAssertTrue(reloaded())
+        XCTAssertEqual(vc.choice, 4)
+        XCTAssertEqual(checked(vc), [3])
+    }
+
+    func testUnlockingChecksTheSavedChoiceThatCameWithIt() {
+        let vc = screen(choice: 0, patron: false)
+        player.nameEffectChoice = 5
+        player.canChooseNameEffect = true
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        XCTAssertEqual(checked(vc), [4])
     }
 
     func testSaveRequest() {
@@ -554,7 +627,7 @@ final class NameEffectScreenTests: XCTestCase {
         XCTAssertEqual(room.playersAndTables.player(name: "ann")?.nameEffect, 4)
     }
 
-    func testSettingsRowIsOnlyForThoseWhoCanChoose() throws {
+    func testSettingsRowIsForEveryLoggedInPlayer() throws {
         let defaults = UserDefaults.standard, before = defaults.object(forKey: "registrationSuccess")
         defaults.set(true, forKey: "registrationSuccess")
         defer { defaults.set(before, forKey: "registrationSuccess") }
@@ -576,7 +649,7 @@ final class NameEffectScreenTests: XCTestCase {
                 }
             }
             XCTAssertTrue(titles.contains("Change my name color"), "\(titles)")
-            XCTAssertEqual(titles.contains("Name effect"), allowed)
+            XCTAssertTrue(titles.contains("Name effect"), "\(allowed): \(titles)")
             // The switch to play them anyway is for everyone, but only where the device reduces motion.
             XCTAssertEqual(titles.contains("Name effects despite Reduce Motion"), UIAccessibility.isReduceMotionEnabled)
         }

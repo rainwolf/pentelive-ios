@@ -55,7 +55,7 @@ import Foundation
     @objc static func settingsHiddenKeys(loggedIn: Bool, subscriber: Bool, isKid: Bool) -> Set<String> {
         guard loggedIn else {
             return ["SubscribeButton", "StoreButton", "blockedPlayersButton", "kidAccountsButton", "deleteAccountButton",
-                    "deleteAccountGroup"]
+                    "deleteAccountGroup", "nameEffectButton"]
         }
         var keys: Set<String> = subscriber
             ? ["SubscribeButton", "SignUpButton", "SignUpLabel", "personalizeAds"]

@@ -30,11 +30,23 @@ struct StoreScreenModel: Equatable {
         }
     }
 
-    struct Yearly: Equatable {
+    enum TierAction: Equatable {
+        case subscribe
+        /// From nil: a tier this app version does not know.
+        case moveUp(from: StoreTier?)
+        case moveDown(from: StoreTier?, keepUntil: Date)
+    }
+
+    enum TierNote: Equatable {
+        case renews(Date), until(Date), startsOn(Date)
+        case useManage, fixPayment, otherStore(String), overlap, alreadySubscribed
+    }
+
+    struct TierCard: Equatable {
+        let tier: StoreTier
         let price: String
-        let subscribeEnabled: Bool
-        let showOwnedHint: Bool
-        let showOverlapWarning: Bool
+        let action: TierAction?
+        let note: TierNote?
     }
 
     struct MonthPass: Equatable {
@@ -55,9 +67,11 @@ struct StoreScreenModel: Equatable {
     }
 
     let status: Status
-    /// Header "Subscribed until <medium date>", only when in the future.
+    /// Header "Subscribed until <medium date>", only when in the future and not
+    /// just the plan's own end, which its card shows.
     let subscribedUntil: Date?
-    let yearly: Yearly?
+    /// In the server's order, low to high.
+    let tierCards: [TierCard]
     let monthPass: MonthPass?
     let vacation: Vacation?
     /// Buy buttons work only when ready and no buy or restore is running.
@@ -68,7 +82,7 @@ struct StoreScreenModel: Equatable {
                      products: [StoreProductInfo], canMakePayments: Bool, busy: Bool, now: Date,
                      calendar: Calendar = .current) -> StoreScreenModel {
         func only(_ status: Status, subscribedUntil: Date? = nil) -> StoreScreenModel {
-            StoreScreenModel(status: status, subscribedUntil: subscribedUntil, yearly: nil, monthPass: nil,
+            StoreScreenModel(status: status, subscribedUntil: subscribedUntil, tierCards: [], monthPass: nil,
                              vacation: nil, buyEnabled: false, restoreEnabled: loggedIn && !busy)
         }
         guard loggedIn else { return only(.loggedOut) }
@@ -77,21 +91,23 @@ struct StoreScreenModel: Equatable {
         guard let info = info else { return only(.failed) }
 
         let future = info.subscribedUntil.flatMap { $0 > now ? $0 : nil }
-        let offered = Set(info.products)
+        let header = planIsAllPaidTime(info) ? nil : future
+        let offered = Set(info.products + info.tiers)
         var prices: [String: String] = [:]
         for product in products where offered.contains(product.id) {
             prices[product.id] = product.displayPrice
         }
-        guard !prices.isEmpty else { return only(.unavailable, subscribedUntil: future) }
+        guard !prices.isEmpty else { return only(.unavailable, subscribedUntil: header) }
 
-        let owned = info.hasActiveAppleSubscription
-        let yearly = prices[StoreProducts.yearly].map {
-            Yearly(price: $0, subscribeEnabled: !owned, showOwnedHint: owned,
-                   showOverlapWarning: future != nil && !owned)
+        let tierCards = info.tiers.compactMap { id -> TierCard? in
+            guard let tier = StoreTier.with(productID: id), let price = prices[id] else { return nil }
+            let state = tierState(tier, info: info, now: now)
+            return TierCard(tier: tier, price: price, action: state.action, note: state.note)
         }
-        let monthPass = owned ? nil : prices[StoreProducts.monthPass].map {
+        let sellsMonthPass = info.plan == .noPlan && info.otherStore == nil
+        let monthPass = sellsMonthPass ? prices[StoreProducts.monthPass].map {
             MonthPass(price: $0, showStartsLaterNote: future != nil)
-        }
+        } : nil
         let options = StoreProducts.vacations.compactMap { id -> VacationOption? in
             guard let price = prices[id], let days = StoreProducts.vacationDays[id] else { return nil }
             return VacationOption(productID: id, days: days, price: price)
@@ -99,7 +115,48 @@ struct StoreScreenModel: Equatable {
         let vacation = options.isEmpty ? nil : Vacation(daysLeft: info.vacationDaysLeft,
                                                         nextYear: calendar.component(.year, from: now) + 1,
                                                         options: options)
-        return StoreScreenModel(status: .ready, subscribedUntil: future, yearly: yearly, monthPass: monthPass,
-                                vacation: vacation, buyEnabled: !busy, restoreEnabled: !busy)
+        return StoreScreenModel(status: .ready, subscribedUntil: header, tierCards: tierCards,
+                                monthPass: monthPass, vacation: vacation, buyEnabled: !busy, restoreEnabled: !busy)
+    }
+
+    /// True when no paid time reaches past the App Store plan. The server ends a
+    /// year 1 day after the store does, 2 days around a leap day.
+    private static func planIsAllPaidTime(_ info: StoreInfo) -> Bool {
+        guard case .subscription(let plan) = info.plan, let until = info.subscribedUntil else { return false }
+        return until <= plan.expires.addingTimeInterval(3 * 86_400)
+    }
+
+    /// What one tier's card offers and says. The first rule that fits wins:
+    /// whenever the app is not sure, it sells nothing.
+    static func tierState(_ tier: StoreTier, info: StoreInfo, now: Date) -> (action: TierAction?, note: TierNote?) {
+        let plan: StoreSubscription?
+        switch info.plan {
+        case .unreadable: return (nil, .alreadySubscribed)
+        case .noPlan: plan = nil
+        case .subscription(let subscription): plan = subscription
+        }
+        if let plan {
+            switch plan.state {
+            case .paymentProblem, .paused: return (nil, .fixPayment)
+            case .unknown: return (nil, .useManage)
+            case .active: break
+            }
+            if tier.productID == plan.productID {
+                let renews = plan.willRenew == true && plan.renewsAs == nil
+                return (nil, renews ? .renews(plan.expires) : .until(plan.expires))
+            }
+        }
+        if let store = info.otherStore { return (nil, .otherStore(store)) }
+        guard let plan else {
+            let overlaps = info.subscribedUntil.map { $0 > now } ?? false
+            return (.subscribe, overlaps ? .overlap : nil)
+        }
+        if plan.willRenew != false && plan.renewsAs == tier.productID { return (nil, .startsOn(plan.expires)) }
+        let current = StoreTier.with(productID: plan.productID)
+        if tier.rank > plan.rank { return (.moveUp(from: current), nil) }
+        if tier.rank < plan.rank && plan.willRenew == true {
+            return (.moveDown(from: current, keepUntil: plan.expires), nil)
+        }
+        return (nil, .useManage)
     }
 }

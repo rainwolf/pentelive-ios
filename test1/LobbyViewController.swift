@@ -177,7 +177,7 @@ let development = developmentEnabled()
             broadcastAlertController?.addAction(cancelAction)
             present(broadcastAlertController!, animated: true)
         } else {
-            let alertController = UIAlertController(title: NSLocalizedString("Subscriber feature", comment: ""), message: NSLocalizedString("As a subscriber you will be able to alert your followers or friends (followers you follow) that you're available to play in the live game room. This feature is not available for non-subscribers", comment: ""), preferredStyle: .alert)
+            let alertController = UIAlertController(title: NSLocalizedString("Supporter feature", comment: ""), message: NSLocalizedString("As a Supporter you will be able to alert your followers or friends (followers you follow) that you're available to play in the live game room. This feature is for Supporters only", comment: ""), preferredStyle: .alert)
             let cancelAction = UIAlertAction(title: NSLocalizedString("dismiss", comment: ""), style: .cancel) { _ in
             }
             alertController.addAction(cancelAction)
@@ -196,7 +196,7 @@ let development = developmentEnabled()
             if KidMode.isBroadcastRefused(htmlString) {
                 showErrorAlert(alertMessage: KidMode.broadcastRefusedText)
             } else if htmlString.contains("Broadcasting to followers or friends is only available to subscribers") {
-                showErrorAlert(alertMessage: NSLocalizedString("Broadcasting to followers or friends is only available to subscribers", comment: ""))
+                showErrorAlert(alertMessage: NSLocalizedString("Broadcasting to followers or friends is only available to Supporters", comment: ""))
             } else if htmlString.contains("database error, try again later") {
                 showErrorAlert(alertMessage: NSLocalizedString("Database error, please try again later.", comment: ""))
             } else if htmlString.contains("You can't broadcast more than once per hour") {

@@ -227,7 +227,7 @@ final class TbNoteViewController: UIViewController, UITextViewDelegate, UIAdapti
             statusLabel.text = NSLocalizedString("This note was changed on another device", comment: "TB notes conflict")
         case .error("subscribers_only"):
             mode = .readOnly
-            statusLabel.text = NSLocalizedString("Private notes are for subscribers.", comment: "TB notes lapsed")
+            statusLabel.text = NSLocalizedString("Private notes are for Supporters.", comment: "TB notes lapsed")
         case .error("too_long"):
             statusLabel.text = NSLocalizedString("Notes can be at most 2000 characters.", comment: "TB notes too long")
         case .error, .invalid:

@@ -168,6 +168,15 @@ final class StoreKitIntegrationTests: XCTestCase {
         messages = FakeStoreMessages()
         host = FakeStoreHost()
         source = StoreKitTransactionSource()
+        // Nor the current entitlements: an earlier test's Patron would refuse
+        // this test's Supporter.
+        while await !source.latestEntitlements().isEmpty {
+            guard Date() < deadline else {
+                XCTFail("StoreKit Testing kept an entitlement")
+                break
+            }
+            try await Task.sleep(nanoseconds: 200_000_000)
+        }
         let suite = "StoreKitIntegrationTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
@@ -217,6 +226,19 @@ final class StoreKitIntegrationTests: XCTestCase {
         XCTAssertEqual(Set(prices.keys), Set(StoreProducts.all))
         XCTAssertFalse(prices[StoreProducts.yearly]?.isEmpty ?? true)
         XCTAssertTrue(source.canMakePayments)
+    }
+
+    /// Level 1 is the highest: a move to Patron is an upgrade, to Supporter a downgrade.
+    func testPatronIsAboveSupporterInOneGroup() async throws {
+        try await start()
+        let products = try await Product.products(for: [StoreProducts.yearly, StoreProducts.patron])
+        let info = Dictionary(uniqueKeysWithValues: products.map { ($0.id, $0.subscription) })
+        let supporter = try XCTUnwrap(info[StoreProducts.yearly] ?? nil)
+        let patron = try XCTUnwrap(info[StoreProducts.patron] ?? nil)
+        XCTAssertEqual(supporter.subscriptionGroupID, patron.subscriptionGroupID)
+        guard #available(iOS 16.4, *) else { throw XCTSkip("groupLevel is iOS 16.4+") }
+        XCTAssertEqual(patron.groupLevel, 1)
+        XCTAssertEqual(supporter.groupLevel, 2)
     }
 
     func testBuyPostsTheJwsBoundToTheTokenAndFinishesAfterTheReply() async throws {
@@ -358,6 +380,81 @@ final class StoreKitIntegrationTests: XCTestCase {
         XCTAssertEqual(left, [], "the renewal is finished after the server's answer")
     }
 
+    /// The server now reports `tier` as the running App Store subscription; the
+    /// service reads it, as the open Store would after a purchase.
+    private func serve(_ tier: StoreTier, until end: Date) async {
+        server.defaultInfo = .info(StoreFixtures.info(subscribedUntil: end, hasActive: true, plan: .subscription(
+            StoreSubscription(productID: tier.productID, rank: tier.rank, expires: end, state: .active,
+                              willRenew: true, renewsAs: nil))))
+        await service.loadInfo()
+    }
+
+    /// The product ids of the current entitlements, polled until `product` is
+    /// the only one; returns the last read.
+    private func entitled(becoming product: String) async throws -> [String] {
+        var ids = await source.latestEntitlements().map(\.productID)
+        for _ in 1..<20 where ids != [product] {
+            try await Task.sleep(nanoseconds: 500_000_000)
+            ids = await source.latestEntitlements().map(\.productID)
+        }
+        return ids
+    }
+
+    func testMovingUpTakesEffectAtOnce() async throws {
+        try await start()
+        await buy(StoreProducts.yearly)
+        await serve(.supporter, until: Date().addingTimeInterval(365 * 86_400))
+        let before = try await entitled(becoming: StoreProducts.yearly)
+        XCTAssertEqual(before, [StoreProducts.yearly])
+
+        await buy(StoreProducts.patron)
+
+        XCTAssertEqual(server.posted.count, 2)
+        let claims = try payload(XCTUnwrap(server.posted.last))
+        XCTAssertEqual(claims["productId"] as? String, StoreProducts.patron)
+        XCTAssertEqual((claims["appAccountToken"] as? String)?.lowercased(),
+                       StoreFixtures.tokenA.uuidString.lowercased())
+        let now = try await entitled(becoming: StoreProducts.patron)
+        XCTAssertEqual(now, [StoreProducts.patron], "Supporter is no current entitlement any more")
+        XCTAssertEqual(messages.shown, [.thankYou, .thankYou])
+    }
+
+    func testMovingDownWaitsForTheRenewal() async throws {
+        executionTimeAllowance = 120
+        try await start()
+        let end = Date().addingTimeInterval(365 * 86_400)
+        await buy(StoreProducts.patron)
+        await serve(.patron, until: end)
+        let before = try await entitled(becoming: StoreProducts.patron)
+        XCTAssertEqual(before, [StoreProducts.patron])
+
+        await buy(StoreProducts.yearly)
+
+        XCTAssertEqual(messages.shown, [.thankYou, .startsLater(title: "Supporter", on: end)])
+        let now = try await entitled(becoming: StoreProducts.patron)
+        XCTAssertEqual(now, [StoreProducts.patron], "Patron runs on")
+        let products = try await Product.products(for: [StoreProducts.patron])
+        let group = try XCTUnwrap(products.first?.subscription?.subscriptionGroupID)
+        var next: String?
+        for _ in 0..<20 where next != StoreProducts.yearly {
+            next = try await Product.SubscriptionInfo.status(for: group).first?
+                .renewalInfo.unsafePayloadValue.autoRenewPreference
+            if next != StoreProducts.yearly { try await Task.sleep(nanoseconds: 500_000_000) }
+        }
+        XCTAssertEqual(next, StoreProducts.yearly, "the next renewal is Supporter")
+
+        try session.forceRenewalOfSubscription(productIdentifier: StoreProducts.patron)
+
+        func supporterPosts() -> [String] {
+            server.posted.filter { (try? payload($0)["productId"] as? String) == StoreProducts.yearly }
+        }
+        for _ in 0..<20 where supporterPosts().isEmpty {
+            await service.performResync(explicit: false) // the foreground trigger
+            if supporterPosts().isEmpty { try await Task.sleep(nanoseconds: 1_000_000_000) }
+        }
+        XCTAssertFalse(supporterPosts().isEmpty, "the renewal as Supporter is posted")
+    }
+
     func testRestorePostsTheEntitlementAndSaysUpToDate() async throws {
         try await start()
         await buy(StoreProducts.yearly)
@@ -376,13 +473,18 @@ final class StoreKitIntegrationTests: XCTestCase {
         try await start()
         await buy(StoreProducts.yearly)
 
+        // StoreKit lists it a moment after the purchase; until then "none"
+        // below would not mean expired.
+        let before = try await entitled(becoming: StoreProducts.yearly)
+        XCTAssertEqual(before, [StoreProducts.yearly])
+
         try session.expireSubscription(productIdentifier: StoreProducts.yearly)
-        var entitled = await source.latestEntitlements()
-        for _ in 0..<20 where !entitled.isEmpty {
+        var left = await source.latestEntitlements()
+        for _ in 0..<20 where !left.isEmpty {
             try await Task.sleep(nanoseconds: 1_000_000_000)
-            entitled = await source.latestEntitlements()
+            left = await source.latestEntitlements()
         }
-        XCTAssertTrue(entitled.isEmpty, "the expired subscription is no current entitlement")
+        XCTAssertTrue(left.isEmpty, "the expired subscription is no current entitlement")
         server.defaultReply = .inactive
 
         await service.restore()
@@ -392,8 +494,8 @@ final class StoreKitIntegrationTests: XCTestCase {
         XCTAssertEqual(try transactionKey(server.posted[1]), try transactionKey(server.posted[0]),
                        "only the expired transaction itself is posted again")
         XCTAssertEqual(messages.shown, [.thankYou, .noPurchasesToRestore])
-        let left = await storeKitUnfinishedKeys(becoming: [])
-        XCTAssertEqual(left, [], "finished after the inactive reply")
+        let unfinished = await storeKitUnfinishedKeys(becoming: [])
+        XCTAssertEqual(unfinished, [], "finished after the inactive reply")
     }
 
     func testMigrationSweepPostsTheEntitlementOncePerAccount() async throws {
