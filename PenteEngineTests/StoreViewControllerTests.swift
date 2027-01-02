@@ -318,14 +318,29 @@ final class StoreTextsTests: XCTestCase {
         let root = settings ? try XCTUnwrap(Bundle.main.url(forResource: "Settings", withExtension: "bundle")) : Bundle.main.bundleURL
         return try XCTUnwrap(Bundle(url: root.appendingPathComponent("\(language).lproj")))
     }
-    @MainActor
-    func testEveryTierTextHasChinese() throws {
+    func testEveryStoreTextHasChinese() throws {
         let zh = try strings("zh-Hans")
         func chinese(_ key: String) -> String { zh.localizedString(forKey: key, value: "MISSING", table: nil) }
         XCTAssertEqual(chinese("Supporter"), "支持者")
         XCTAssertEqual(chinese("Patron"), "赞助人")
-        let keys = StoreTier.all.map(\.benefits) + [.useManage, .fixPayment, .overlap, .alreadySubscribed].map(StoreViewController.noteText)
+        let statuses: [StoreScreenModel.Status] = [.loading, .loggedOut, .failed, .notAllowed, .unavailable]
+        let messages: [StoreMessage] = [.thankYou, .shared, .purchaseFailed, .inactive, .saved, .pending, .couldNotReach,
+                                        .noPurchasesToRestore, .upToDate, .restoreFailed, .planChanged, .notOnThisAppleAccount]
+        let plain: [String] = statuses.compactMap(\.message) + messages.map(\.text) + [StoreViewController.disclosureText]
+        let keys = plain + StoreTier.all.map(\.benefits) + [.useManage, .fixPayment, .overlap, .alreadySubscribed].map(StoreViewController.noteText)
             + [
+                "Store",
+                "Subscribed until %@",
+                "Privacy Policy",
+                "Terms of Use (EULA)",
+                "1 month pass",
+                "Buy 1 month: %@",
+                "Your pass starts when your current access ends.",
+                "Extra vacation days (no subscription required)",
+                "You have %ld vacation days left",
+                "Extra vacation days (%ld): %@",
+                "These vacation days do not roll over to %ld.",
+                "Restore purchases",
                 "%@ / year",
                 "Subscribe",
                 "Move up to %@",
@@ -341,8 +356,6 @@ final class StoreTextsTests: XCTestCase {
                 "Manage subscription",
                 "%1$@ starts on %2$@.",
                 "%@ starts when your current plan ends.",
-                "Your plan has changed. Look at it and try again.",
-                "This subscription was not found for the Apple Account on this device. Change it on the device where you bought it.",
                 "The Apple Account on this device already has %@. If it is yours, use Restore purchases.",
                 "31 days of all Supporter features. Does not renew.",
                 "Animated names come with Patron. Tap one to see it.",
@@ -358,10 +371,14 @@ final class StoreTextsTests: XCTestCase {
             XCTAssertNotEqual(text, "MISSING", key)
             XCTAssertNotEqual(text, key, key)
             // A lost placeholder prints garbage or crashes String(format:).
-            for placeholder in ["%@", "%1$@", "%2$@", "%3$@"] {
+            for placeholder in ["%@", "%ld", "%1$@", "%2$@", "%3$@"] {
                 XCTAssertEqual(text.components(separatedBy: placeholder).count, key.components(separatedBy: placeholder).count, key)
             }
         }
+        // The message names the button as the button reads.
+        let restore = chinese("The Apple Account on this device already has %@. If it is yours, use Restore purchases.")
+        XCTAssertTrue(restore.contains("“\(chinese("Restore purchases"))”"), restore)
+        XCTAssertFalse(restore.contains("Restore purchases"), restore)
         // The four long sentences, found by how they end.
         let table = try XCTUnwrap(NSDictionary(contentsOf: zh.bundleURL.appendingPathComponent("Localizable.strings")) as? [String: String])
         for end in ["Notes are a Supporter feature.", "Supporters can accept public invitations without limits.",
