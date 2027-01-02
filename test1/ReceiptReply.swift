@@ -94,6 +94,8 @@ enum StoreMessage: Equatable {
     case planChanged
     /// A move of a plan that another Apple Account holds.
     case notOnThisAppleAccount
+    /// A lower tier tapped while the Apple Account already has `title`.
+    case appleAccountHas(title: String)
 
     var text: String {
         switch self {
@@ -126,6 +128,8 @@ enum StoreMessage: Equatable {
             return NSLocalizedString("Your plan has changed. Look at it and try again.", comment: "")
         case .notOnThisAppleAccount:
             return NSLocalizedString("This subscription was not found for the Apple Account on this device. Change it on the device where you bought it.", comment: "")
+        case .appleAccountHas(let title):
+            return String(format: NSLocalizedString("The Apple Account on this device already has %@. If it is yours, use Restore purchases.", comment: ""), title)
         }
     }
 }

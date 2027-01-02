@@ -168,6 +168,15 @@ final class StoreKitIntegrationTests: XCTestCase {
         messages = FakeStoreMessages()
         host = FakeStoreHost()
         source = StoreKitTransactionSource()
+        // Nor the current entitlements: an earlier test's Patron would refuse
+        // this test's Supporter.
+        while await !source.latestEntitlements().isEmpty {
+            guard Date() < deadline else {
+                XCTFail("StoreKit Testing kept an entitlement")
+                break
+            }
+            try await Task.sleep(nanoseconds: 200_000_000)
+        }
         let suite = "StoreKitIntegrationTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
@@ -464,13 +473,18 @@ final class StoreKitIntegrationTests: XCTestCase {
         try await start()
         await buy(StoreProducts.yearly)
 
+        // StoreKit lists it a moment after the purchase; until then "none"
+        // below would not mean expired.
+        let before = try await entitled(becoming: StoreProducts.yearly)
+        XCTAssertEqual(before, [StoreProducts.yearly])
+
         try session.expireSubscription(productIdentifier: StoreProducts.yearly)
-        var entitled = await source.latestEntitlements()
-        for _ in 0..<20 where !entitled.isEmpty {
+        var left = await source.latestEntitlements()
+        for _ in 0..<20 where !left.isEmpty {
             try await Task.sleep(nanoseconds: 1_000_000_000)
-            entitled = await source.latestEntitlements()
+            left = await source.latestEntitlements()
         }
-        XCTAssertTrue(entitled.isEmpty, "the expired subscription is no current entitlement")
+        XCTAssertTrue(left.isEmpty, "the expired subscription is no current entitlement")
         server.defaultReply = .inactive
 
         await service.restore()
@@ -480,8 +494,8 @@ final class StoreKitIntegrationTests: XCTestCase {
         XCTAssertEqual(try transactionKey(server.posted[1]), try transactionKey(server.posted[0]),
                        "only the expired transaction itself is posted again")
         XCTAssertEqual(messages.shown, [.thankYou, .noPurchasesToRestore])
-        let left = await storeKitUnfinishedKeys(becoming: [])
-        XCTAssertEqual(left, [], "finished after the inactive reply")
+        let unfinished = await storeKitUnfinishedKeys(becoming: [])
+        XCTAssertEqual(unfinished, [], "finished after the inactive reply")
     }
 
     func testMigrationSweepPostsTheEntitlementOncePerAccount() async throws {

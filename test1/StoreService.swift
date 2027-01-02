@@ -213,7 +213,7 @@ import UIKit
                 messages.show(.planChanged)
                 return
             }
-            let refusal = await appleAccountRefusal(action, info: fresh)
+            let refusal = await appleAccountRefusal(action, tier: requested, info: fresh)
             guard host.username == user else { return }
             if let refusal {
                 messages.show(refusal)
@@ -243,14 +243,17 @@ import UIKit
         }
     }
 
-    /// Why the Apple Account on this device must not buy `action`, or nil.
+    /// Why the Apple Account on this device must not buy `tier`, or nil.
     /// Apple moves only a plan this Apple Account holds; for any other it
-    /// would sell a second subscription.
-    private func appleAccountRefusal(_ action: StoreScreenModel.TierAction, info: StoreInfo) async -> StoreMessage? {
+    /// would sell a second subscription. And it takes a subscription below a
+    /// plan it holds, bought for another pente.org account, as a move down.
+    private func appleAccountRefusal(_ action: StoreScreenModel.TierAction, tier: StoreTier,
+                                     info: StoreInfo) async -> StoreMessage? {
         let held = await source.latestEntitlements().filter { !$0.isRevoked }
         switch action {
         case .subscribe:
-            return nil
+            let higher = held.compactMap { StoreTier.with(productID: $0.productID) }.first { $0.rank > tier.rank }
+            return higher.map { .appleAccountHas(title: $0.title) }
         case .moveUp, .moveDown:
             guard case .subscription(let plan) = info.plan,
                   held.contains(where: { $0.productID == plan.productID }) else { return .notOnThisAppleAccount }

@@ -397,6 +397,30 @@ final class StoreServiceBuyTests: XCTestCase {
         }
     }
 
+    /// Apple would take a lower tier as a move down of the plan another pente.org account uses.
+    func testSubscribingBelowTheAppleAccountsTierBuysNothing() async {
+        let h = StoreHarness()
+        h.source.entitlements = [StoreFixtures.transaction(1, product: "tier2_yearly")]
+        await h.service.buy(productID: yearly, scene: nil)
+        XCTAssertEqual(h.source.purchasedProducts, [])
+        XCTAssertEqual(h.messages.shown, [.appleAccountHas(title: "Patron")])
+        XCTAssertFalse(h.service.isBusy)
+        XCTAssertEqual(StoreMessage.appleAccountHas(title: "Patron").text,
+                       "The Apple Account on this device already has Patron. If it is yours, use Restore purchases.")
+    }
+
+    func testSubscribingAtOrAboveTheAppleAccountsTierStillBuys() async {
+        for (held, product) in [(StoreFixtures.transaction(1), yearly), (StoreFixtures.transaction(1), "tier2_yearly"),
+                                (StoreFixtures.transaction(1, product: "tier2_yearly"), "tier2_yearly"),
+                                (StoreFixtures.transaction(1, product: "tier2_yearly", revoked: true), yearly)] {
+            let h = StoreHarness()
+            h.source.entitlements = [held]
+            await h.service.buy(productID: product, scene: nil)
+            XCTAssertEqual(h.source.purchasedProducts, [product])
+            XCTAssertEqual(h.messages.shown, [])
+        }
+    }
+
     private func scene() throws -> UIWindowScene {
         try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
     }
