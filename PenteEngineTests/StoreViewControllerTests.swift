@@ -140,8 +140,7 @@ final class StoreViewControllerTests: XCTestCase {
 
     func testOwnedSubscriptionHidesTheMonthPass() {
         let s = store(model(info: plan(.supporter)))
-        XCTAssertEqual(label(s, "store.subscribedUntil")?.text, StoreViewController.subscribedUntilText(future))
-        XCTAssertTrue(shown(label(s, "store.subscribedUntil"), in: s))
+        XCTAssertFalse(shown(label(s, "store.subscribedUntil"), in: s), "the card says the date")
         XCTAssertFalse(shown(s.view.storeFind("store.month", as: UIView.self), in: s))
         XCTAssertTrue(shown(s.view.storeFind("store.vacation", as: UIView.self), in: s), "D4: never gated")
     }
@@ -173,6 +172,8 @@ final class StoreViewControllerTests: XCTestCase {
         XCTAssertEqual(button(s, "store.tier.1YRNOADSORLIMITS.button")?.isEnabled, true)
         XCTAssertTrue(shown(label(s, "store.month.note"), in: s))
         XCTAssertEqual(label(s, "store.month.note")?.text, "Your pass starts when your current access ends.")
+        XCTAssertEqual(label(s, "store.subscribedUntil")?.text, StoreViewController.subscribedUntilText(future))
+        XCTAssertTrue(shown(label(s, "store.subscribedUntil"), in: s))
     }
 
     func testBusyDisablesEveryBuyButtonAndRestore() {

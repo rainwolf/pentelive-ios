@@ -67,7 +67,8 @@ struct StoreScreenModel: Equatable {
     }
 
     let status: Status
-    /// Header "Subscribed until <medium date>", only when in the future.
+    /// Header "Subscribed until <medium date>", only when in the future and not
+    /// just the plan's own end, which its card shows.
     let subscribedUntil: Date?
     /// In the server's order, low to high.
     let tierCards: [TierCard]
@@ -90,12 +91,13 @@ struct StoreScreenModel: Equatable {
         guard let info = info else { return only(.failed) }
 
         let future = info.subscribedUntil.flatMap { $0 > now ? $0 : nil }
+        let header = planIsAllPaidTime(info) ? nil : future
         let offered = Set(info.products + info.tiers)
         var prices: [String: String] = [:]
         for product in products where offered.contains(product.id) {
             prices[product.id] = product.displayPrice
         }
-        guard !prices.isEmpty else { return only(.unavailable, subscribedUntil: future) }
+        guard !prices.isEmpty else { return only(.unavailable, subscribedUntil: header) }
 
         let tierCards = info.tiers.compactMap { id -> TierCard? in
             guard let tier = StoreTier.with(productID: id), let price = prices[id] else { return nil }
@@ -113,8 +115,15 @@ struct StoreScreenModel: Equatable {
         let vacation = options.isEmpty ? nil : Vacation(daysLeft: info.vacationDaysLeft,
                                                         nextYear: calendar.component(.year, from: now) + 1,
                                                         options: options)
-        return StoreScreenModel(status: .ready, subscribedUntil: future, tierCards: tierCards,
+        return StoreScreenModel(status: .ready, subscribedUntil: header, tierCards: tierCards,
                                 monthPass: monthPass, vacation: vacation, buyEnabled: !busy, restoreEnabled: !busy)
+    }
+
+    /// True when no paid time reaches past the App Store plan. The server ends a
+    /// year 1 day after the store does, 2 days around a leap day.
+    private static func planIsAllPaidTime(_ info: StoreInfo) -> Bool {
+        guard case .subscription(let plan) = info.plan, let until = info.subscribedUntil else { return false }
+        return until <= plan.expires.addingTimeInterval(3 * 86_400)
     }
 
     /// What one tier's card offers and says. The first rule that fits wins:

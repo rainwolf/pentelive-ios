@@ -116,6 +116,18 @@ final class StoreScreenModelTests: XCTestCase {
         XCTAssertEqual(model.monthPass, StoreScreenModel.MonthPass(price: "$1.99", showStartsLaterNote: true))
     }
 
+    /// The server's year ends a day or two after the store's: one plan, one date.
+    func testTheHeaderIsHiddenWhenThePlanIsTheOnlyPaidTime() {
+        func header(daysAfter days: Double) -> Date? {
+            make(info: info(until: end.addingTimeInterval(days * 86_400), plan: plan(.supporter))).subscribedUntil
+        }
+        XCTAssertNil(header(daysAfter: 0))
+        XCTAssertNil(header(daysAfter: 2))
+        XCTAssertNil(header(daysAfter: 3))
+        XCTAssertEqual(header(daysAfter: 30), end.addingTimeInterval(30 * 86_400), "other paid time reaches further")
+        XCTAssertEqual(make(info: info(until: end)).subscribedUntil, end, "no subscription")
+    }
+
     func testPastAccessShowsNoHeaderAndNoNotes() {
         let model = make(info: info(until: now.addingTimeInterval(-86_400)))
         XCTAssertNil(model.subscribedUntil)
