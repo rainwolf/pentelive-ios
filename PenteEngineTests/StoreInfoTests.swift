@@ -62,6 +62,60 @@ final class StoreInfoTests: XCTestCase {
         XCTAssertEqual(parse(#"{"appAccountToken":"\#(token)","vacationAllowed":false,"vacationDaysLeft":5}"#),
                        parse(#"{"appAccountToken":"\#(token)","vacationAllowed":true,"vacationDaysLeft":5}"#))
     }
+
+    func testASubscriptionIsRead() throws {
+        let info = try XCTUnwrap(parse(#"{"appAccountToken":"\#(token)","hasActiveAppleSubscription":true,"products":["1YRNOADSORLIMITS","tier2_yearly"],"tiers":["1YRNOADSORLIMITS","tier2_yearly"],"subscription":{"productId":"tier2_yearly","rank":2,"expires":1798000000000,"state":"active","willRenew":true,"renewsAs":"1YRNOADSORLIMITS"},"otherStore":"google_play"}"#))
+        XCTAssertEqual(info.plan, .subscription(StoreSubscription(productID: "tier2_yearly", rank: 2, expires: Date(timeIntervalSince1970: 1_798_000_000),
+            state: .active, willRenew: true, renewsAs: "1YRNOADSORLIMITS")))
+        XCTAssertEqual(info.otherStore, "google_play")
+        XCTAssertEqual(info.tiers, ["1YRNOADSORLIMITS", "tier2_yearly"])
+    }
+
+    func testAnOlderServerWithoutTheNewFields() throws {
+        let info = try XCTUnwrap(parse(#"{"appAccountToken":"\#(token)","products":["month_pass","1YRNOADSORLIMITS"]}"#))
+        XCTAssertEqual(info.plan, .noPlan)
+        XCTAssertNil(info.otherStore)
+        XCTAssertEqual(info.tiers, ["1YRNOADSORLIMITS"])
+    }
+
+    func testAnUnreadableSubscriptionIsNotNoSubscription() {
+        for body in [#""subscription":"yes""#, #""subscription":{}"#, #""subscription":{"productId":"tier2_yearly"}"#,
+                     #""subscription":{"productId":"","rank":1,"expires":1798000000000}"#, #""subscription":{"productId":"tier9","expires":1798000000000}"#,
+                     #""subscription":{"productId":"tier2_yearly","expires":true}"#, #""subscription":null,"hasActiveAppleSubscription":true"#,
+                     #""hasActiveAppleSubscription":true"#] {
+            XCTAssertEqual(parse(#"{"appAccountToken":"\#(token)",\#(body)}"#)?.plan, .unreadable, body)
+        }
+        XCTAssertEqual(parse(#"{"appAccountToken":"\#(token)","subscription":null}"#)?.plan, .noPlan)
+    }
+
+    func testSubscriptionFieldsFallBack() throws {
+        func read(_ fields: String) throws -> StoreSubscription {
+            let info = parse(#"{"appAccountToken":"\#(token)","subscription":{"productId":"tier2_yearly","expires":1798000000000,\#(fields)}}"#)
+            guard case .subscription(let subscription)? = info?.plan else { throw NSError(domain: "unreadable: \(fields)", code: 1) }
+            return subscription
+        }
+        XCTAssertEqual(try read(#""state":"active""#).rank, 2, "the known tier's rank")
+        XCTAssertNil(try read(#""willRenew":null"#).willRenew)
+        XCTAssertNil(try read(#""willRenew":1"#).willRenew)
+        XCTAssertEqual(try read(#""willRenew":false"#).willRenew, false)
+        XCTAssertNil(try read(#""renewsAs":"tier2_yearly""#).renewsAs)
+        for (json, state) in [(#""payment_problem""#, StoreSubscription.State.paymentProblem), (#""paused""#, .paused), (#""hibernating""#, .unknown), ("null", .unknown)] {
+            XCTAssertEqual(try read(#""state":\#(json)"#).state, state)
+        }
+    }
+
+    func testOtherStoreAndTiersFallBack() throws {
+        func read(_ fields: String) throws -> StoreInfo {
+            try XCTUnwrap(parse(#"{"appAccountToken":"\#(token)","products":["tier2_yearly","month_pass"],\#(fields)}"#), fields)
+        }
+        for json in ["null", "3", #""""#] {
+            XCTAssertNil(try read(#""otherStore":\#(json)"#).otherStore, json)
+        }
+        XCTAssertEqual(try read(#""otherStore":"a_later_store""#).otherStore, "a_later_store")
+        XCTAssertEqual(try read(#""tiers":["tier2_yearly",3,null,"tier9"]"#).tiers, ["tier2_yearly", "tier9"])
+        XCTAssertEqual(try read(#""tiers":[]"#).tiers, [])
+        XCTAssertEqual(try read(#""tiers":"tier2_yearly""#).tiers, ["tier2_yearly"])
+    }
 }
 
 final class StoreTierTests: XCTestCase {

@@ -19,9 +19,12 @@ final class StoreScreenModelTests: XCTestCase {
     ]
 
     private func info(until: Date? = nil, owned: Bool = false, days: Int = 12,
-                      products: [String] = ["1YRNOADSORLIMITS", "month_pass", "vacation_10", "vacation_30", "vacation_60"]) -> StoreInfo {
+                      products: [String] = ["1YRNOADSORLIMITS", "month_pass", "vacation_10", "vacation_30", "vacation_60"],
+                      plan: StorePlan? = nil, otherStore: String? = nil,
+                      tiers: [String] = ["1YRNOADSORLIMITS", "tier2_yearly"]) -> StoreInfo {
         StoreInfo(username: "iostest", appAccountToken: UUID(), subscribedUntil: until,
-                  hasActiveAppleSubscription: owned, vacationDaysLeft: days, products: products)
+                  hasActiveAppleSubscription: owned, vacationDaysLeft: days, products: products,
+                  plan: plan ?? (owned ? .unreadable : .noPlan), otherStore: otherStore, tiers: tiers)
     }
 
     private func make(loggedIn: Bool = true, info: StoreInfo?, infoFailed: Bool = false, productsLoaded: Bool = true,

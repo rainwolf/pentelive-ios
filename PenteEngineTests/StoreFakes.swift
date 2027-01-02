@@ -18,9 +18,11 @@ enum StoreFixtures {
 
     static func info(user: String = "iostest", token: UUID = tokenA, subscribedUntil: Date? = nil,
                      hasActive: Bool = false, vacationDaysLeft: Int = 12,
-                     products: [String] = StoreProducts.all) -> StoreInfo {
+                     products: [String] = StoreProducts.all, plan: StorePlan? = nil, otherStore: String? = nil,
+                     tiers: [String] = ["1YRNOADSORLIMITS", "tier2_yearly"]) -> StoreInfo {
         StoreInfo(username: user, appAccountToken: token, subscribedUntil: subscribedUntil,
-                  hasActiveAppleSubscription: hasActive, vacationDaysLeft: vacationDaysLeft, products: products)
+                  hasActiveAppleSubscription: hasActive, vacationDaysLeft: vacationDaysLeft, products: products,
+                  plan: plan ?? (hasActive ? .unreadable : .noPlan), otherStore: otherStore, tiers: tiers)
     }
 
     static func transaction(_ id: UInt64, product: String = "1YRNOADSORLIMITS", verified: Bool = true,
