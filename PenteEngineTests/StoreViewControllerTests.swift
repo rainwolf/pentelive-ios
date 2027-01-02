@@ -310,3 +310,21 @@ final class StoreViewControllerTests: XCTestCase {
                        "Subscribed until " + DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .none))
     }
 }
+
+@MainActor
+final class StoreTextsTests: XCTestCase {
+    func strings(_ language: String, settings: Bool = false) throws -> Bundle {
+        let root = settings ? try XCTUnwrap(Bundle.main.url(forResource: "Settings", withExtension: "bundle")) : Bundle.main.bundleURL
+        return try XCTUnwrap(Bundle(url: root.appendingPathComponent("\(language).lproj")))
+    }
+    func testTheSettingsFooterIsTranslatedUnderItsNewKey() throws {
+        let key = "Changing your name color and uploading an avatar are Supporter features"
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "MoreSettings", withExtension: "plist", subdirectory: "Settings.bundle"))
+        let rows = try XCTUnwrap(NSDictionary(contentsOf: url)?["PreferenceSpecifiers"] as? [[String: Any]])
+        XCTAssertTrue(rows.contains { $0["FooterText"] as? String == key })
+        for table in ["MoreSettings", "Root"] {
+            XCTAssertEqual(try strings("en", settings: true).localizedString(forKey: key, value: "MISSING", table: table), key)
+            XCTAssertEqual(try strings("zh-CN", settings: true).localizedString(forKey: key, value: "MISSING", table: table), "更改名称颜色和上传头像是支持者专属功能")
+        }
+    }
+}

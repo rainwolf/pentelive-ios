@@ -3358,7 +3358,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
     } else {
         [self presentSubscribersOnlyWithMessage:
                    NSLocalizedString(@"Request undo is a feature available to "
-                                     @"subscribers only.",
+                                     @"Supporters only.",
                                      nil)
                        fromBarItem:nil];
     }
@@ -3428,7 +3428,7 @@ BOOL goMarkStones = NO, goEvaluateDeadStones = NO, go = NO, isGoGame = NO;
                     NSLocalizedString(@"Keep private notes on this game, such "
                                       @"as your plan or ideas for later "
                                       @"moves. Only you can see them. Notes "
-                                      @"are a subscriber feature.",
+                                      @"are a Supporter feature.",
                                       nil)
                                       fromBarItem:sender];
         }];

@@ -132,7 +132,7 @@ final class TbNoteViewControllerTests: XCTestCase {
         XCTAssertFalse(vc.textView.isEditable)
         XCTAssertFalse(vc.renewButton.isHidden)
         XCTAssertNil(vc.navigationItem.rightBarButtonItem)
-        XCTAssertEqual(vc.statusLabel.text, "Private notes are for subscribers.")
+        XCTAssertEqual(vc.statusLabel.text, "Private notes are for Supporters.")
     }
 
     func testTooLongReply() {
