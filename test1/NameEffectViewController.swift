@@ -14,7 +14,7 @@ import UIKit
     private let effects = NameEffects()
     private(set) var choice: Int
     private(set) var saving = false
-    private var patronWatch: NSKeyValueObservation?
+    private var playerWatches: [NSKeyValueObservation] = []
 
     @objc init(player: PentePlayer) {
         self.player = player
@@ -34,9 +34,25 @@ import UIKit
         super.viewDidLoad()
         title = NSLocalizedString("Name effect", comment: "Name effect")
         // Bought from here on iPad, no viewWillAppear follows the form sheet.
-        patronWatch = player.observe(\.canChooseNameEffect) { [weak self] _, _ in
-            DispatchQueue.main.async { self?.tableView.reloadData() }
-        }
+        // Every dashboard refresh writes both, mostly unchanged; a reload
+        // would cut off a playing preview.
+        playerWatches = [
+            player.observe(\.canChooseNameEffect, options: [.old, .new]) { [weak self] _, change in
+                let unlockChanged = change.oldValue != change.newValue
+                DispatchQueue.main.async { self?.playerChanged(unlockChanged: unlockChanged) }
+            },
+            player.observe(\.nameEffectChoice) { [weak self] _, _ in
+                DispatchQueue.main.async { self?.playerChanged(unlockChanged: false) }
+            },
+        ]
+    }
+
+    /// While saving, the tapped choice stands; otherwise the saved one does.
+    private func playerChanged(unlockChanged: Bool) {
+        let shown = saving ? choice : Self.shownChoice(player.nameEffectChoice)
+        guard unlockChanged || shown != choice else { return }
+        choice = shown
+        tableView.reloadData()
     }
 
     /// Without Patron a second section holds the way to the Store.

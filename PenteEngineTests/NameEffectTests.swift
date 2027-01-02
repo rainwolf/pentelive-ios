@@ -490,6 +490,47 @@ final class NameEffectSettingsTests: XCTestCase {
         XCTAssertNil(vc.tableView(vc.tableView, titleForFooterInSection: 0))
     }
 
+    /// The screen in a window, and a mark on the first row that a reload wipes.
+    private func shown(choice: Int, patron: Bool) throws -> (NameEffectViewController, () -> Bool, UIWindow) {
+        let vc = screen(choice: choice, patron: patron)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = vc
+        window.isHidden = false
+        window.layoutIfNeeded()
+        let first = IndexPath(row: 0, section: 0)
+        try XCTUnwrap(vc.tableView.cellForRow(at: first)).detailTextLabel?.text = "mark"
+        return (vc, {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            window.layoutIfNeeded()
+            return vc.tableView.cellForRow(at: first)?.detailTextLabel?.text != "mark"
+        }, window)
+    }
+
+    func testARefreshWithoutAChangeDoesNotReload() throws {
+        let (_, reloaded, window) = try shown(choice: 3, patron: true)
+        defer { window.isHidden = true }
+        player.nameEffectChoice = 3
+        player.canChooseNameEffect = true
+        XCTAssertFalse(reloaded())
+    }
+
+    func testTheSavedChoiceArrivingAloneMovesTheCheckmark() throws {
+        let (vc, reloaded, window) = try shown(choice: 0, patron: true)
+        defer { window.isHidden = true }
+        player.nameEffectChoice = 4
+        XCTAssertTrue(reloaded())
+        XCTAssertEqual(vc.choice, 4)
+        XCTAssertEqual(checked(vc), [3])
+    }
+
+    func testUnlockingChecksTheSavedChoiceThatCameWithIt() {
+        let vc = screen(choice: 0, patron: false)
+        player.nameEffectChoice = 5
+        player.canChooseNameEffect = true
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        XCTAssertEqual(checked(vc), [4])
+    }
+
     func testSaveRequest() {
         let request = NameEffectViewController.saveRequest(choice: 4)
         XCTAssertEqual(request.httpMethod, "POST")
