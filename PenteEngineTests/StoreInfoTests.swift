@@ -95,13 +95,22 @@ final class StoreInfoTests: XCTestCase {
             return subscription
         }
         XCTAssertEqual(try read(#""state":"active""#).rank, 2, "the known tier's rank")
+        XCTAssertEqual(try read(#""rank":5"#).rank, 5, "the server's rank wins")
         XCTAssertNil(try read(#""willRenew":null"#).willRenew)
         XCTAssertNil(try read(#""willRenew":1"#).willRenew)
         XCTAssertEqual(try read(#""willRenew":false"#).willRenew, false)
-        XCTAssertNil(try read(#""renewsAs":"tier2_yearly""#).renewsAs)
+        for json in [#""tier2_yearly""#, #""""#, "3", "null"] {
+            XCTAssertNil(try read(#""renewsAs":\#(json)"#).renewsAs, json)
+        }
         for (json, state) in [(#""payment_problem""#, StoreSubscription.State.paymentProblem), (#""paused""#, .paused), (#""hibernating""#, .unknown), ("null", .unknown)] {
             XCTAssertEqual(try read(#""state":\#(json)"#).state, state)
         }
+    }
+
+    func testAnUnknownProductWithARankIsRead() {
+        let info = parse(#"{"appAccountToken":"\#(token)","subscription":{"productId":"tier9","rank":9,"expires":1798000000000,"state":"active","willRenew":true}}"#)
+        XCTAssertEqual(info?.plan, .subscription(StoreSubscription(productID: "tier9", rank: 9, expires: Date(timeIntervalSince1970: 1_798_000_000),
+            state: .active, willRenew: true, renewsAs: nil)))
     }
 
     func testOtherStoreAndTiersFallBack() throws {
