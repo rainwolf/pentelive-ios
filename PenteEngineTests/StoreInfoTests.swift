@@ -63,3 +63,18 @@ final class StoreInfoTests: XCTestCase {
                        parse(#"{"appAccountToken":"\#(token)","vacationAllowed":true,"vacationDaysLeft":5}"#))
     }
 }
+
+final class StoreTierTests: XCTestCase {
+    func testTiersRunFromLowToHigh() {
+        XCTAssertEqual(StoreTier.all.map(\.productID), ["1YRNOADSORLIMITS", "tier2_yearly"])
+        XCTAssertEqual(StoreTier.all.map(\.rank), [1, 2])
+        XCTAssertEqual(StoreTier.all.map(\.title), ["Supporter", "Patron"])
+        XCTAssertEqual(StoreTier.patron.benefits, "Everything in Supporter, plus:\n\u{2022} An animated name")
+        XCTAssertEqual(StoreTier.supporter.benefits.components(separatedBy: "\n").count, 8)
+        XCTAssertEqual(StoreTier.with(productID: "tier2_yearly"), .patron)
+        XCTAssertNil(StoreTier.with(productID: "month_pass"))
+    }
+    func testEveryTierIsQueried() {
+        XCTAssertEqual(StoreProducts.all, ["1YRNOADSORLIMITS", "tier2_yearly", "month_pass", "vacation_10", "vacation_30", "vacation_60"])
+    }
+}

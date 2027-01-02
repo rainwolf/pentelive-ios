@@ -11,6 +11,7 @@ final class StoreScreenModelTests: XCTestCase {
     }
     private let prices = [
         StoreProductInfo(id: "1YRNOADSORLIMITS", displayPrice: "$9.99"),
+        StoreProductInfo(id: "tier2_yearly", displayPrice: "$19.99"),
         StoreProductInfo(id: "month_pass", displayPrice: "$1.99"),
         StoreProductInfo(id: "vacation_10", displayPrice: "$0.99"),
         StoreProductInfo(id: "vacation_30", displayPrice: "$1.99"),

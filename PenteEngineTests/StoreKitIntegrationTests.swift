@@ -219,6 +219,19 @@ final class StoreKitIntegrationTests: XCTestCase {
         XCTAssertTrue(source.canMakePayments)
     }
 
+    /// Level 1 is the highest: a move to Patron is an upgrade, to Supporter a downgrade.
+    func testPatronIsAboveSupporterInOneGroup() async throws {
+        try await start()
+        let products = try await Product.products(for: [StoreProducts.yearly, StoreProducts.patron])
+        let info = Dictionary(uniqueKeysWithValues: products.map { ($0.id, $0.subscription) })
+        let supporter = try XCTUnwrap(info[StoreProducts.yearly] ?? nil)
+        let patron = try XCTUnwrap(info[StoreProducts.patron] ?? nil)
+        XCTAssertEqual(supporter.subscriptionGroupID, patron.subscriptionGroupID)
+        guard #available(iOS 16.4, *) else { throw XCTSkip("groupLevel is iOS 16.4+") }
+        XCTAssertEqual(patron.groupLevel, 1)
+        XCTAssertEqual(supporter.groupLevel, 2)
+    }
+
     func testBuyPostsTheJwsBoundToTheTokenAndFinishesAfterTheReply() async throws {
         try await start()
         server.defaultInfo = .info(StoreFixtures.info(token: StoreFixtures.tokenA))
