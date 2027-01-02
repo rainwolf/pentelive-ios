@@ -317,6 +317,56 @@ final class StoreTextsTests: XCTestCase {
         let root = settings ? try XCTUnwrap(Bundle.main.url(forResource: "Settings", withExtension: "bundle")) : Bundle.main.bundleURL
         return try XCTUnwrap(Bundle(url: root.appendingPathComponent("\(language).lproj")))
     }
+    @MainActor
+    func testEveryTierTextHasChinese() throws {
+        let zh = try strings("zh-Hans")
+        func chinese(_ key: String) -> String { zh.localizedString(forKey: key, value: "MISSING", table: nil) }
+        XCTAssertEqual(chinese("Supporter"), "支持者")
+        XCTAssertEqual(chinese("Patron"), "赞助人")
+        let keys = StoreTier.all.map(\.benefits) + [.useManage, .fixPayment, .overlap, .alreadySubscribed].map(StoreViewController.noteText)
+            + [
+                "%@ / year",
+                "Subscribe",
+                "Move up to %@",
+                "Move down at renewal",
+                "%1$@ starts now. Apple charges the yearly price and refunds the unused part of %2$@.",
+                "You keep %1$@ until %2$@. Then %3$@ starts.",
+                "your current plan",
+                "Your plan, renews on %@",
+                "Your plan until %@",
+                "Starts on %@",
+                "You subscribe through %@. Change it there.",
+                "another store",
+                "Manage subscription",
+                "%1$@ starts on %2$@.",
+                "%@ starts when your current plan ends.",
+                "Your plan has changed. Look at it and try again.",
+                "31 days of all Supporter features. Does not renew.",
+                "Animated names come with Patron. Tap one to see it.",
+                "See Patron in the Store",
+                "Request undo is a feature available to Supporters only.",
+                "Supporter feature",
+                "Broadcasting to followers or friends is only available to Supporters",
+                "Only Supporters can follow more than 5 players.",
+                "Private notes are for Supporters.",
+            ]
+        for key in keys {
+            let text = chinese(key)
+            XCTAssertNotEqual(text, "MISSING", key)
+            XCTAssertNotEqual(text, key, key)
+            // A lost placeholder prints garbage or crashes String(format:).
+            for placeholder in ["%@", "%1$@", "%2$@", "%3$@"] {
+                XCTAssertEqual(text.components(separatedBy: placeholder).count, key.components(separatedBy: placeholder).count, key)
+            }
+        }
+        // The four long sentences, found by how they end.
+        let table = try XCTUnwrap(NSDictionary(contentsOf: zh.bundleURL.appendingPathComponent("Localizable.strings")) as? [String: String])
+        for end in ["Notes are a Supporter feature.", "Supporters can accept public invitations without limits.",
+                    "This feature is for Supporters only", "in their first two months only."] {
+            let text = try XCTUnwrap(table.first { $0.key.hasSuffix(end) }?.value, end)
+            XCTAssertTrue(text.contains("支持者"), end)
+        }
+    }
     func testTheSettingsFooterIsTranslatedUnderItsNewKey() throws {
         let key = "Changing your name color and uploading an avatar are Supporter features"
         let url = try XCTUnwrap(Bundle.main.url(forResource: "MoreSettings", withExtension: "plist", subdirectory: "Settings.bundle"))
